@@ -38,8 +38,20 @@ int main() {
     frame.start += Frame::N;
     ++frame.seq;
   }
+  for (int k = 0; k < Frame::N; ++k)
+    frame.r[k] = -.5f * frame.l[k];
+  spectrum.stats = analyse(frame);
+  for (int n = 0; n < 18; ++n) {
+    Reading r;
+    analyzer.process(frame, spectrum, r, target);
+    assert((r.imbalanceSeconds >= 3) == (n == 17));
+    assert((r.lossSeconds >= 3) == (n == 17));
+    frame.start += Frame::N;
+    ++frame.seq;
+  }
   frame.seq++;
   Reading dropped;
   analyzer.process(frame, spectrum, dropped, target);
+  assert(dropped.imbalanceSeconds < .2 && dropped.lossSeconds < .2);
   assert(dropped.gaps == 1 && dropped.s == -120 && dropped.learned);
 }

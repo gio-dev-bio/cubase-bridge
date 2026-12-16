@@ -17,6 +17,10 @@ Compare two tracks in Cubase while the mix plays. **Cubase Monitor** is a VST3 a
 
 Insert **Cubase Balance** last on Stereo Out. The analyzer passes audio through unchanged. It measures the signal at the insert, so any later gain changes are outside the measurement.
 
+**Stereo check.** Play a stereo section above −60 dBFS RMS. No reference is required. The panel shows L/R correlation, Side energy as a share of Mid + Side power, the louder channel and its RMS advantage, and the level lost when folding to mono. Mono loss compares the RMS of (L + R) / 2 with the square root of the mean channel power. Identical channels lose 0 dB. Equal-power uncorrelated channels lose about 3 dB. The readout caps at 120 dB. Correlation is unavailable when either channel has negligible energy.
+
+Amber marks a difference above 3 dB in channel level or mono loss above 6 dB. Each turns red after three continuous seconds, with channel bias required to stay on the same side. These are listening prompts. Intentional panning can trigger them. Negative correlation is flagged separately, including the 20–120 Hz band. Use `master_check` for a capture summary. Timers may include earlier audio. Update the local bridge alongside the plug-in.
+
 **File reference.** Click **Load WAV / AIFF**. Use a mono or stereo file at 40–192 kHz, up to 20 minutes long, with at least three seconds of active audio. Keep the editor open while it reads. The file is analyzed locally in the background. Only the ten-band profile is saved in the project. For a drop-to-drop comparison, use an excerpt. The file reader averages all active windows in the file.
 
 **Live reference.** Alternatively:

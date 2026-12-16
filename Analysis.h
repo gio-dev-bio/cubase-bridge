@@ -15,6 +15,7 @@ inline int bandIndex(double hz) {
   return int(std::upper_bound(edges, edges + 11, hz) - edges) - 1;
 }
 struct Reading {
+  double imbalanceSeconds = 0, lossSeconds = 0;
   Profile deviationSeconds{};
   Profile tone{}, target{};
   double progress = 0, m = -120, s = -120, i = -120, tp = -120, crest = 0,
@@ -61,7 +62,8 @@ struct Analysis {
   double elapsed = 0, prev = -120;
   Profile avg{}, duration{}, lastTarget{};
   double lastTolerance = -1;
-  double smooth = 0;
+  double smooth = 0, imbalance = 0, loss = 0;
+  int direction = 0;
   std::array<float, 2 * Frame::N> samples{};
   ~Analysis() {
     if (state)
@@ -87,11 +89,20 @@ struct Analysis {
       avg = {};
       duration = {};
       smooth = 0;
+      imbalance = loss = 0;
+      direction = 0;
       prev = -120;
     }
     next = f.start < 0 ? -1 : f.start + N;
     seq = f.seq + 1;
     r.gaps = gaps;
+    const auto &st = snap.stats;
+    int bias = !st.stereo ? 0 : st.rightDb > 3 ? 1 : st.rightDb < -3 ? -1 : 0;
+    imbalance = bias ? (bias == direction ? imbalance : 0.) + dt : 0.;
+    direction = bias;
+    loss = st.stereo && st.monoLoss > 6 ? loss + dt : 0.;
+    r.imbalanceSeconds = imbalance;
+    r.lossSeconds = loss;
     r.crest = snap.stats.peak - snap.stats.rms;
     for (int k = 0; k < N; k++) {
       samples[f.channels * k] = f.l[k];

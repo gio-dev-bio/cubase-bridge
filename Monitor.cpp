@@ -161,7 +161,7 @@ public:
       }
       Reading data;
       analysis.process(f, *view, data, target);
-      if (ll * rr > 1e-14 && (ll + rr) > 1e-6 * N * N) {
+      if (f.channels == 2 && std::min(ll, rr) > 1e-8 * (ll + rr) && (ll + rr) > 1e-6 * N * N) {
         data.hasSub = true;
         data.subCorr = lr / std::sqrt(ll * rr);
       }
@@ -170,6 +170,13 @@ public:
       obj->setProperty("id", id);
 #if CB_MASTER
       obj->setProperty("bus", "Master");
+      if (s.stereo) {
+        obj->setProperty("side_pct", s.sidePct);
+        obj->setProperty("right_minus_left_db", s.rightDb);
+        obj->setProperty("mono_loss_db", s.monoLoss);
+        obj->setProperty("imbalance_s", data.imbalanceSeconds);
+        obj->setProperty("mono_loss_s", data.lossSeconds);
+      }
 #else
       obj->setProperty("bus", roles[f.role]);
 #endif

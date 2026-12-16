@@ -13,6 +13,15 @@ int main() {
   for (auto &x : f.r)
     x = -x;
   assert(analyse(f).corr < -.99999);
+  assert(a.stereo && a.sidePct < .001 && a.monoLoss < .001);
+  auto inverted = analyse(f);
+  assert(inverted.sidePct > 99.99 && inverted.monoLoss > 119);
+  f.r.fill(0);
+  auto left = analyse(f);
+  assert(!left.paired && left.rightDb < -119 && left.sidePct == 50);
+  assert(std::abs(left.monoLoss - 3.0103) < .001);
+  f.channels = 1;
+  assert(!analyse(f).stereo && !analyse(Frame{}).stereo);
   Snapshot x, y;
   x.rate = y.rate = 44100;
   x.start = y.start = 8192;

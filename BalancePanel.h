@@ -93,7 +93,7 @@ class BalancePanel final : public AudioProcessorEditor, private Timer {
 
 public:
   explicit BalancePanel(Monitor &m) : AudioProcessorEditor(m), owner(m) {
-    setSize(880, 650);
+    setSize(880, 746);
     addAndMakeVisible(loadFile);
     loadFile.setBounds(398, 20, 154, 34);
     loadFile.onClick = [this] { choose(); };
@@ -198,13 +198,33 @@ public:
     StringArray names{"LUFS M",   "LUFS S",   "LUFS I",
                       "Max dBTP", "Crest dB", "Sub L/R"};
     double values[] = {r.m,  r.s,     r.i,
-                       r.tp, r.crest, r.hasSub ? r.subCorr : -120.};
+                       r.tp, r.crest, active && r.hasSub ? r.subCorr : -120.};
     for (int j = 0; j < 6; j++) {
       label(names[j], 23 + 141 * j, 402, 137, 15, dim);
       label(values[j] <= -120 ? "--" : String(values[j], j == 5 ? 2 : 1),
             23 + 141 * j, 425, 135, 25, j == 3 && r.tp >= 0 ? red : white);
     }
+    const bool stereo = active && stats.stereo;
+    g.setColour(Colour(0xff16232a));
+    g.fillRoundedRectangle(20, 470, 840, 88, 8);
+    auto meter = [&](int x, String title, String value, double seconds) {
+      label(title, x, 479, 188, 15, dim);
+      label(stereo ? value : String("--"), x, 506, 188, 23,
+            !stereo ? dim : seconds >= 3 ? red : seconds > 0 ? gold : mint);
+    };
+    meter(34, "L/R correlation", stats.paired ? String(stats.corr, 2) : String("--"),
+          stats.paired && stats.corr < 0 ? 1. : 0.);
+    meter(246, "Side energy", String(stats.sidePct, 1) + " %", 0);
+    String bias = std::abs(stats.rightDb) < .05 ? String("Centre")
+                  : String(stats.rightDb > 0 ? "R  " : "L  ") +
+                    String(std::abs(stats.rightDb), 1) + " dB";
+    meter(454, "Channel balance", bias, r.imbalanceSeconds);
+    meter(666, "Mono loss", String(stats.monoLoss, 1) + " dB", r.lossSeconds);
     StringArray notices;
+    if (stereo && r.lossSeconds >= 3)
+      notices.add("Sustained mono loss. Check phase and wideners.");
+    if (stereo && r.imbalanceSeconds >= 3)
+      notices.add("Persistent L/R imbalance. Check panning.");
     if (!importStatus.isEmpty())
       notices.add(importStatus);
     if (r.gaps)
@@ -214,7 +234,7 @@ public:
       notices.add("Peak at or above 0 dBTP.");
     if (active && r.hasSub && r.subCorr < 0)
       notices.add("Check sub in mono.");
-    if (active && stats.corr < 0)
+    if (stereo && stats.paired && stats.corr < 0)
       notices.add("Negative stereo correlation.");
     if (r.learning)
       notices.add("Learning from 10 s of active audio.");
@@ -229,16 +249,16 @@ public:
     else
       notices.add("Waiting for audio.");
     g.setColour(Colour(0xff1a252e));
-    g.fillRoundedRectangle(20, 471, 840, 62, 8);
+    g.fillRoundedRectangle(20, 567, 840, 62, 8);
     g.setColour(gold);
     g.setFont(FontOptions(16.f));
-    g.drawFittedText(notices.joinIntoString("   "), 34, 475, 808, 54,
+    g.drawFittedText(notices.joinIntoString("   "), 34, 571, 808, 54,
                      Justification::centredLeft, 3);
-    label("MCP   /   " + owner.id.substring(0, 6), 24, 544, 400, 14, mint);
+    label("MCP   /   " + owner.id.substring(0, 6), 24, 640, 400, 14, mint);
     g.setColour(white);
     g.setFont(FontOptions(15.f));
     g.drawFittedText(advice.isEmpty() ? "No mix note received." : advice, 24,
-                     566, 832, 78, Justification::topLeft, 6);
+                     662, 832, 78, Justification::topLeft, 6);
   }
 };
 juce::AudioProcessorEditor *Monitor::createEditor() {

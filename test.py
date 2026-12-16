@@ -58,6 +58,16 @@ assert not engine.valid(dict(a, outside_s=[1]))
 assert not engine.valid(dict(a, outside_s=[-1] * 10))
 master = dict(a, outside_s=[0.5, 4] + [0] * 8)
 assert engine.valid(master)
+wide = dict(master, mono_loss_db=10, side_pct=90, right_minus_left_db=-3.2,
+            imbalance_s=2.9, mono_loss_s=3)
+del wide["target"]
+assert engine.valid(wide) and not engine.valid(dict(wide, side_pct=101))
+assert not engine.valid(dict(wide, mono_loss_s=-1))
+capture = {a["id"]: [(1, wide)]}
+check = engine.master_report(capture, a["id"])["stereo"]
+assert check["persistent_mono_loss"] and not check["persistent_imbalance"]
+assert check["median_right_minus_left_db"] == -3.2
+assert "Persistent mono loss above 6 dB" in engine.summary(capture)["instances"][0]["checks"]
 report = engine.master_report({a["id"]: [(1, master)]}, a["id"])
 assert report["bands"][0]["range_hz"] == [40, 80]
 assert report["bands"][0]["persistent"] and not report["bands"][1]["persistent"]

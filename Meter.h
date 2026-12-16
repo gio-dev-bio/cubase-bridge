@@ -15,6 +15,8 @@ struct Frame {
 inline double db(double amp) { return 20 * std::log10(std::max(1e-6, amp)); }
 struct Stats {
   double peak, rms, corr;
+  bool stereo = false, paired = false;
+  double sidePct = 0, rightDb = 0, monoLoss = 0;
 };
 inline Stats analyse(const Frame &f) {
   double l2 = 0, r2 = 0, lr = 0, peak = 0;
@@ -25,6 +27,15 @@ inline Stats analyse(const Frame &f) {
     lr += l * r;
     peak = std::max({peak, std::abs(l), std::abs(r)});
   }
-  return {db(peak), db(std::sqrt((l2 + r2) / (2 * Frame::N))),
+  Stats s{db(peak), db(std::sqrt((l2 + r2) / (2 * Frame::N))),
           l2 * r2 > 1e-24 ? std::clamp(lr / std::sqrt(l2 * r2), -1., 1.) : 0.};
+  if (f.channels == 2 && s.rms > -60) {
+    s.stereo = true;
+    double sum = l2 + r2;
+    s.paired = std::min(l2, r2) > sum * 1e-8;
+    s.sidePct = 100 * std::clamp(.5 - lr / sum, 0., 1.);
+    s.monoLoss = -db(std::sqrt(std::clamp(.5 + lr / sum, 0., 1.)));
+    s.rightDb = db(std::sqrt(r2 / sum)) - db(std::sqrt(l2 / sum));
+  }
+  return s;
 }

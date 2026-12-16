@@ -14,7 +14,8 @@ last_seen = {}
 listener = None
 marks = {}
 keys = set("id bus seq rate peak rms corr bands".split())
-metrics = set(
+stereo_fields = {"side_pct", "mono_loss_db", "right_minus_left_db", "imbalance_s", "mono_loss_s"}
+metrics = stereo_fields | set(
     "lufs_m lufs_s lufs_i true_peak crest rise dominant_hz gaps sub_corr tolerance".split()
 )
 
@@ -47,6 +48,12 @@ def valid(p):
         return False
     if not all(
         number(p[k]) for k in (metrics | {"rate", "peak", "rms", "corr"}) & p.keys()
+    ):
+        return False
+    if stereo_fields & p.keys() and not (
+        stereo_fields <= p.keys() and 0 <= p["side_pct"] <= 100
+        and 0 <= p["mono_loss_db"] <= 120 and abs(p["right_minus_left_db"]) <= 120
+        and min(p["imbalance_s"], p["mono_loss_s"]) >= 0
     ):
         return False
     if "start" in p and (
@@ -157,6 +164,10 @@ def summary(rows):
             flags.append("Check 20–120 Hz in mono")
         if p["corr"] < 0:
             flags.append("Negative L/R correlation")
+        if p.get("mono_loss_s", 0) >= 3:
+            flags.append("Persistent mono loss above 6 dB")
+        if p.get("imbalance_s", 0) >= 3:
+            flags.append("Persistent channel imbalance above 3 dB")
         if p.get("gaps"):
             flags.append("Dropped windows; repeat capture")
         if "target" in p and "tone" in p and p["rms"] > -60:
@@ -315,6 +326,16 @@ def master_report(rows, instance_id):
         "gaps": max(p.get("gaps", 0) for p in frames),
         "bands": [],
     }
+    stereo = [p for p in frames if p["rms"] > -60 and stereo_fields <= p.keys()]
+    if stereo:
+        result["stereo"] = {
+            "active_frames": len(stereo),
+            "median_side_pct": median(p["side_pct"] for p in stereo),
+            "median_right_minus_left_db": median(p["right_minus_left_db"] for p in stereo),
+            "max_mono_loss_db": max(p["mono_loss_db"] for p in stereo),
+            "persistent_imbalance": any(p["imbalance_s"] >= 3 for p in stereo),
+            "persistent_mono_loss": any(p["mono_loss_s"] >= 3 for p in stereo),
+        }
     if not result["profile"]:
         return result
     tol = last.get("tolerance", 3)
