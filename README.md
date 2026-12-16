@@ -4,7 +4,7 @@
 
 Check how kick and bass interact, then listen to what changes across the full mix. Both analyzers pass audio through unchanged. Use them independently in Cubase or connect a local MCP client for session reports and track-specific notes.
 
-[Builds and downloads](https://github.com/gio-dev-bio/cubase-bridge/actions/workflows/mac.yml) · [Installation](#installation) · [Kick and bass](#compare-a-kick-and-bass) · [MCP setup](#connect-an-mcp-client) · [Italian guide](LEGGIMI.md)
+[Download 0.3.0 · Universal ZIP](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/49834868763/artifacts/17018831567) · [Verified build](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/49834868763) · [Installation](#installation) · [Kick and bass](#compare-a-kick-and-bass) · [MCP setup](#connect-an-mcp-client) · [Italian guide](LEGGIMI.md)
 
 | Component | Placement | What you can check |
 | --- | --- | --- |
@@ -70,7 +70,7 @@ Only the tracks you want to inspect need an insert. The first three views work w
 
 ### VST3 plug-ins
 
-1. Open [macOS Universal builds](https://github.com/gio-dev-bio/cubase-bridge/actions/workflows/mac.yml). Select a successful 0.3.0 run and download **Cubase-Bridge-Universal** under **Artifacts**. The earlier 0.2.0 package contains only Monitor.
+1. Sign in to GitHub and open [build 0.3.0](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/49834868763). Download **Cubase-Bridge-Universal** under **Artifacts**. The workflow verified both architectures, ad hoc signatures, installer contents and package checksums.
 2. Extract the archive. Run `shasum -a 256 -c SHA256SUMS` in the extracted folder. Check both files report `OK`.
 3. Quit Cubase and install `Cubase-Bridge-Universal.pkg`. It places **Cubase Monitor.vst3** and **Cubase Balance.vst3** in `/Library/Audio/Plug-Ins/VST3`. Check for duplicate copies in your user plug-in folder.
 4. Reopen Cubase. Search for each plug-in in the insert menu. Play a short passage and compare with bypass engaged.
