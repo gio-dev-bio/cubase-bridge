@@ -1,0 +1,51 @@
+name: Cubase Bridge macOS Universal
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test DSP, MCP and MIDI
+        run: |
+          python -m pip install 'cmake>=3.25,<4' mcp==1.30.0 python-rtmidi==1.5.8
+          c++ -std=c++17 test.cpp -o "$RUNNER_TEMP/testDSP"
+          "$RUNNER_TEMP/testDSP"
+          python test.py
+      - name: Build universal VST3
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+          cmake --build build --config Release --target Monitor_VST3 --parallel 3
+      - name: Verify and package
+        run: |
+          plugin="build/Monitor_artefacts/Release/VST3/Cubase Monitor.vst3"
+          lipo "$plugin/Contents/MacOS/Cubase Monitor" -verify_arch arm64 x86_64
+          codesign --force --sign - "$plugin"
+          codesign --verify --strict "$plugin"
+          mkdir -p dist/Bridge
+          mkdir -p staging
+          ditto "$plugin" "staging/Cubase Monitor.vst3"
+          pkgbuild --root staging --install-location /Library/Audio/Plug-Ins/VST3 --identifier io.github.gio-dev-bio.cubasemonitor --version 0.1.0 dist/Cubase-Bridge-Universal.pkg
+          pkgutil --payload-files dist/Cubase-Bridge-Universal.pkg | grep 'Contents/MacOS/Cubase Monitor'
+          cp bridge.py Bridge.command Monitor.command Setup.command LEGGIMI.md README.md dist/Bridge/
+          ditto -c -k --keepParent dist/Bridge dist/Cubase-Bridge.zip
+          cd dist
+          shasum -a 256 *.zip *.pkg > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cubase-Bridge-Universal
+          path: |
+            dist/*.pkg
+            dist/*.zip
+            dist/SHA256SUMS
+          if-no-files-found: error
