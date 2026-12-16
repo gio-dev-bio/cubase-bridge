@@ -112,7 +112,8 @@ struct Analysis {
     for (int k = 0; k < N; k += 128) {
       double power = 0;
       for (int j = k; j < k + 128; j++)
-        power += f.l[j] * f.l[j] + f.r[j] * f.r[j];
+        power += f.channels == 1 ? 2 * f.l[j] * f.l[j]
+                                 : f.l[j] * f.l[j] + f.r[j] * f.r[j];
       double level = db(std::sqrt(power / 256));
       if (level > -50 && (elapsed > 0 || k > 0))
         r.onset = std::max(r.onset, level - std::max(-90., prev));
@@ -138,9 +139,11 @@ struct Analysis {
     access.unlock();
     Profile power{};
     double total = 0, best = 0;
-    for (int k = 1; k < N / 2; k++) {
+    for (int k = 1; !snap.stats.silent && k < N / 2; k++) {
       double hz = k * f.rate / N;
-      if (hz < 20 || hz >= 20000)
+      if (hz >= 20000)
+        break;
+      if (hz < 20)
         continue;
       int band = bandIndex(hz);
       double p = snap.power[k];

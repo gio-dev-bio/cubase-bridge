@@ -8,15 +8,21 @@ namespace {
 using namespace juce;
 struct Stream {
   String name;
-  std::deque<std::shared_ptr<const Snapshot>> frames;
+  std::deque<std::shared_ptr<const DisplayFrame>> frames;
 };
 std::mutex guard;
 std::map<String, Stream> streams;
+unsigned streamRevision = 0;
 } // namespace
 
 class Monitor final : public juce::AudioProcessor, private juce::Thread {
   friend class MonitorPanel;
   friend class BalancePanel;
+#if CB_MASTER
+  std::atomic<bool> scopeEnabled{false};
+  ScopeTrace scope;
+  bool scopeReady = false;
+#endif
   Target target;
   Reading reading;
   Stats current{-120, -120, 0};
@@ -44,7 +50,8 @@ public:
   ~Monitor() override {
     stopThread(-1);
     std::lock_guard<std::mutex> lock(guard);
-    streams.erase(id);
+    if (streams.erase(id))
+      ++streamRevision;
   }
   bool isBusesLayoutSupported(const BusesLayout &b) const override {
     auto s = b.getMainInputChannelSet();
@@ -91,8 +98,8 @@ public:
         if (pos == 0)
           f.start = start < 0 ? -1 : start + off;
         std::copy_n(b.getReadPointer(0, off), n, f.l.data() + pos);
-        std::copy_n(b.getReadPointer(b.getNumChannels() - 1, off), n,
-                    f.r.data() + pos);
+        if (b.getNumChannels() == 2)
+          std::copy_n(b.getReadPointer(1, off), n, f.r.data() + pos);
         f.channels = b.getNumChannels();
         f.rate = getSampleRate();
         f.role = role->getIndex();
@@ -115,48 +122,61 @@ public:
     juce::dsp::WindowingFunction<float> window(
         N, juce::dsp::WindowingFunction<float>::hann);
     Analysis analysis;
+    std::array<float, 2 * N> buf{};
+    Snapshot storage;
+    auto *view = &storage;
+    juce::String silentPayload;
+#if CB_MASTER
+    ScopeTrace trace;
+#endif
+    int pollMs = 40;
     while (!threadShouldExit()) {
       int i, n, j, m;
       queue.prepareToRead(1, i, n, j, m);
       if (!n) {
-        wait(12);
+        wait(pollMs);
         continue;
       }
       auto &f = frames[i];
       auto s = analyse(f);
-      auto view = std::make_shared<Snapshot>();
+      pollMs = std::clamp(int(200.0 * N / f.rate), 4, 40);
+      view->power.fill(0);
+      view->mid.fill({});
       view->stats = s;
       view->rate = f.rate;
       view->role = f.role;
       view->start = f.start;
       view->time = juce::Time::getMillisecondCounterHiRes();
-      std::array<float, 2 * N> buf{};
       std::array<double, 5> bands{};
       double ll = 0, rr = 0, lr = 0;
-      for (auto *ch : {&f.l, &f.r}) {
+      for (int channel = 0; !s.silent && channel < f.channels; ++channel) {
+        const auto *ch = channel == 0 ? &f.l : &f.r;
+        const float weight = f.channels == 1 ? 1.f : .5f;
         std::copy_n(ch->data(), N, buf.data());
         window.multiplyWithWindowingTable(buf.data(), N);
         fft.performRealOnlyForwardTransform(buf.data(), true);
         for (int k = 1; k < N / 2; k++) {
           std::complex<float> c(buf[2 * k], buf[2 * k + 1]);
-          if (k * f.rate / N >= 20 && k * f.rate / N < 120) {
+          const double hz = k * f.rate / N;
+          const float power = std::norm(c);
+          if (hz >= 20 && hz < 120 && k < int(view->mid.size())) {
             if (ch == &f.l)
-              ll += std::norm(c);
+              ll += power;
             else {
-              rr += std::norm(c);
+              rr += power;
               lr += 2 * std::real(view->mid[k] * std::conj(c));
             }
           }
-          view->mid[k] += 0.5f * c;
-          view->power[k] += 0.5f * std::norm(c);
-          double hz = k * f.rate / N;
+          if (k < int(view->mid.size()))
+            view->mid[k] += weight * c;
+          view->power[k] += weight * power;
           if (hz < 20 || hz >= 20000)
             continue;
           bands[hz < 60     ? 0
                 : hz < 120  ? 1
                 : hz < 300  ? 2
                 : hz < 4000 ? 3
-                            : 4] += std::norm(c);
+                            : 4] += f.channels == 1 ? 2 * power : power;
         }
       }
       Reading data;
@@ -192,58 +212,85 @@ public:
       if (data.hasSub)
         obj->setProperty("sub_corr", data.subCorr);
       juce::Array<juce::var> curve, reference;
+      curve.ensureStorageAllocated(10);
       for (auto x : data.tone)
         curve.add(x);
       obj->setProperty("tone", juce::var(curve));
       if (data.learned) {
+        reference.ensureStorageAllocated(10);
         for (auto x : data.target)
           reference.add(x);
         obj->setProperty("target", juce::var(reference));
         juce::Array<juce::var> durations;
+        durations.ensureStorageAllocated(10);
         for (auto seconds : data.deviationSeconds)
           durations.add(seconds);
         obj->setProperty("outside_s", juce::var(durations));
         obj->setProperty("tolerance", double(target.tolerance.load()));
       }
-      std::array<unsigned char, N / 2 + 256> raw{};
-      for (int k = 0; k < N / 2; k++)
-        raw[k] = static_cast<unsigned char>(
-            std::clamp(std::round(2 * (view->level(k) + 116)), 0., 255.));
-      for (int k = 0; k < 256; k++)
-        raw[N / 2 + k] =
-            std::abs(view->mid[k]) < .001 * N / 2
-                ? 255
-                : static_cast<unsigned char>(
-                      std::clamp(std::round(127 + 127 * std::arg(view->mid[k]) /
-                                                      3.14159265359),
-                                 0., 254.));
-      obj->setProperty("fft", juce::Base64::toBase64(raw.data(), raw.size()));
+      if (s.silent && silentPayload.isNotEmpty()) {
+        obj->setProperty("fft", silentPayload);
+      } else {
+        std::array<unsigned char, N / 2 + 256> raw{};
+        for (int k = 0; k < N / 2; k++)
+          raw[k] = static_cast<unsigned char>(
+              std::clamp(std::round(2 * (view->level(k) + 116)), 0., 255.));
+        for (int k = 0; k < 256; k++)
+          raw[N / 2 + k] =
+              std::abs(view->mid[k]) < .001 * N / 2
+                  ? 255
+                  : static_cast<unsigned char>(
+                        std::clamp(std::round(127 + 127 * std::arg(view->mid[k]) /
+                                                        3.14159265359),
+                                   0., 254.));
+        auto payload = juce::Base64::toBase64(raw.data(), raw.size());
+        if (s.silent)
+          silentPayload = payload;
+        obj->setProperty("fft", payload);
+      }
       obj->setProperty("seq", int(f.seq));
       obj->setProperty("rate", f.rate);
       obj->setProperty("peak", s.peak);
       obj->setProperty("rms", s.rms);
       obj->setProperty("corr", s.corr);
       juce::Array<juce::var> energy;
-      for (double v : bands)
-        energy.add(db(std::sqrt(v / 1.5) / N));
-      obj->setProperty("bands", juce::var(energy));
-      for (int j = 0; j < 5; ++j)
+      energy.ensureStorageAllocated(5);
+      for (int j = 0; j < 5; ++j) {
         view->bands[j] = db(std::sqrt(bands[j] / 1.5) / N);
+        energy.add(view->bands[j]);
+      }
+      obj->setProperty("bands", juce::var(energy));
+#if CB_MASTER
+      const bool capture = s.stereo && scopeEnabled.load(std::memory_order_relaxed);
+      if (capture)
+        trace.capture(f);
+#else
+      auto display = std::make_shared<DisplayFrame>(compact(*view));
+#endif
       queue.finishedRead(1);
       {
         std::lock_guard<std::mutex> lock(guard);
         reading = data;
         current = s;
         updated = view->time;
+#if CB_MASTER
+        scopeReady = capture;
+        if (capture)
+          scope = trace;
+#else
         auto &stream = streams[id];
-        stream.name = roles[view->role] + "  " + id.substring(0, 6);
+        if (stream.frames.empty() || stream.frames.front()->role != view->role) {
+          stream.name = roles[view->role] + "  " + id.substring(0, 6);
+          ++streamRevision;
+        }
         if (!stream.frames.empty() &&
             (stream.frames.front()->role != view->role ||
              (view->start >= 0 && view->start <= stream.frames.front()->start)))
           stream.frames.clear();
-        stream.frames.push_front(view);
+        stream.frames.push_front(std::move(display));
         if (stream.frames.size() > 8)
           stream.frames.pop_back();
+#endif
       }
       auto packet = juce::JSON::toString(msg, true, 5);
       socket.write("127.0.0.1", 48761, packet.toRawUTF8(),

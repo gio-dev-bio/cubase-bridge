@@ -7,7 +7,8 @@ class MonitorPanel final : public AudioProcessorEditor, private Timer {
   StringArray ids, names;
   String selected, note;
   bool seen = false;
-  using Ptr = std::shared_ptr<const Snapshot>;
+  unsigned listRevision = 0;
+  using Ptr = std::shared_ptr<const DisplayFrame>;
   Ptr a, b;
   Reading levels;
   const Colour mint{0xff65eac6}, gold{0xffffbf63}, ink{0xffeef3f6},
@@ -15,18 +16,26 @@ class MonitorPanel final : public AudioProcessorEditor, private Timer {
   void timerCallback() override {
     bus.setSelectedItemIndex(owner.role->getIndex(), dontSendNotification);
     StringArray next, labels;
-    a.reset();
-    b.reset();
+    bool refreshList = false;
+    auto oldA = std::move(a), oldB = std::move(b);
+    const bool oldSeen = seen;
+    const auto oldNote = note;
+    const double oldM = levels.m, oldPeak = levels.tp;
+
     double now = Time::getMillisecondCounterHiRes();
     auto fresh = [now](const Ptr &f) { return now - f->time < 1250; };
     {
       std::lock_guard<std::mutex> lock(guard);
       levels = owner.reading;
-      for (auto &e : streams)
-        if (e.first != owner.id) {
-          next.add(e.first);
-          labels.add(e.second.name);
-        }
+      if (streamRevision != listRevision) {
+        listRevision = streamRevision;
+        refreshList = true;
+        for (auto &e : streams)
+          if (e.first != owner.id) {
+            next.add(e.first);
+            labels.add(e.second.name);
+          }
+      }
       auto self = streams.find(owner.id), other = streams.find(selected);
       if (self != streams.end() && !self->second.frames.empty()) {
         auto &history = self->second.frames;
@@ -49,7 +58,7 @@ class MonitorPanel final : public AudioProcessorEditor, private Timer {
         }
       }
     }
-    if (next != ids || labels != names) {
+    if (refreshList && (next != ids || labels != names)) {
       ids = next;
       names = labels;
       if (!ids.contains(selected))
@@ -69,11 +78,14 @@ class MonitorPanel final : public AudioProcessorEditor, private Timer {
                                                 .toMilliseconds();
       seen = ms >= 0 && ms < 10000;
     }
-    repaint();
+    if (refreshList || a != oldA || b != oldB || seen != oldSeen || note != oldNote ||
+        oldM != levels.m || oldPeak != levels.tp)
+      repaint();
   }
 
 public:
   explicit MonitorPanel(Monitor &m) : AudioProcessorEditor(m), owner(m) {
+    setOpaque(true);
     setSize(820, 570);
     bus.addItemList(m.roles, 1);
     ref.addItem("Off", 1);
@@ -94,6 +106,7 @@ public:
       int n = ref.getSelectedId() - 2;
       selected = n >= 0 ? ids[n] : String();
       timerCallback();
+      repaint();
     };
     StringArray titles{"Spectrum", "Phase", "Masking", "AI Analysis"};
     for (int i = 0; i < 4; i++) {
@@ -147,7 +160,7 @@ public:
             224, 700, 16, dim);
     } else {
       const int last =
-          std::min(Frame::N / 2 - 1, int(300 * Frame::N / a->rate));
+          std::min(int(a->power.size()) - 1, int(300 * Frame::N / a->rate));
       const int first = std::max(1, int(std::ceil(20 * Frame::N / a->rate)));
       auto x = [](double hz) {
         return float(75 + 695 * std::log(hz / 20) / std::log(15.));
@@ -174,7 +187,7 @@ public:
         label(String(page == 1 ? 180 - 90 * i : -18 * i), 33, 145 + 35 * i, 41,
               13, dim);
       }
-      auto trace = [&](const Snapshot &v, Colour col) {
+      auto trace = [&](const DisplayFrame &v, Colour col) {
         Path p;
         bool drawing = false;
         double previous = 0;

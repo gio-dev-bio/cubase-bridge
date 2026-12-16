@@ -7,6 +7,53 @@ class BalancePanel final : public AudioProcessorEditor, private Timer {
   bool live = false;
   TextButton learn{"Learn reference"}, reset{"Reset meters"};
   Slider tolerance;
+  TextButton scopeButton{"Vectorscope"};
+  ScopeTrace trace;
+  double stamp = -1;
+  bool hasTrace = false;
+
+  void drawScope(Graphics &g) {
+    auto text = [&](String s, int x, int y, int w, Colour c) {
+      g.setColour(c);
+      g.setFont(FontOptions(15.f));
+      g.drawText(s, x, y, w, 22, Justification::centredLeft);
+    };
+    g.setColour(Colour(0xff16232a));
+    g.fillRoundedRectangle(20, 118, 840, 267, 9);
+    g.setColour(grid);
+    for (float radius : {55.f, 110.f})
+      g.drawEllipse(230 - radius, 252 - radius, 2 * radius, 2 * radius, 1.f);
+    g.drawHorizontalLine(252, 110, 350);
+    g.drawVerticalLine(230, 133, 371);
+    g.drawLine(152, 174, 308, 330);
+    g.drawLine(152, 330, 308, 174);
+    text("L", 133, 155, 22, dim);
+    text("R", 318, 155, 22, dim);
+    text("M", 208, 122, 22, mint);
+    text("S", 355, 241, 22, gold);
+    text("MID / SIDE     ·     AUTO SCALE", 420, 142, 390, mint);
+    text("Vertical    /    common signal", 420, 181, 390, white);
+    text("Horizontal    /    opposite polarity", 420, 207, 390, white);
+    text("Diagonal    /    left or right emphasis", 420, 233, 390, white);
+    text("L/R correlation", 420, 280, 300, dim);
+    g.setColour(grid);
+    g.fillRoundedRectangle(420, 313, 380, 5, 2);
+    text("-1", 420, 327, 40, gold);
+    text("0", 606, 327, 30, dim);
+    text("+1", 780, 327, 40, mint);
+    if (!hasTrace) {
+      text("Waiting for active stereo audio", 420, 353, 400, gold);
+      return;
+    }
+    if (stats.paired) {
+      g.setColour(stats.corr < 0 ? gold : mint);
+      g.fillRect(608 + int(190 * stats.corr), 308, 4, 15);
+    }
+    const float gain = 110.f / std::pow(10.f, float(stats.peak) / 20.f);
+    g.setColour(mint.withAlpha(.65f));
+    for (auto dot : trace.dots)
+      g.fillRect(229.f + dot.x * gain, 251.f - dot.y * gain, 2.f, 2.f);
+  }
   TextButton loadFile{"Load WAV / AIFF"}, deltaView{"Show delta"};
   std::unique_ptr<FileChooser> chooser;
   std::unique_ptr<ReferenceReader> reader;
@@ -36,7 +83,12 @@ class BalancePanel final : public AudioProcessorEditor, private Timer {
   String advice;
   int tick = 0;
   void timerCallback() override {
-    if (pending && reader->done.load()) {
+    const bool finished = pending && reader->done.load();
+    const auto oldAdvice = advice;
+    const auto oldStamp = stamp;
+    const bool oldLive = live, oldLearning = r.learning, oldLearned = r.learned;
+    const auto oldTolerance = tolerance.getValue();
+    if (finished) {
       pending = false;
       importStatus = reader->error;
       if (importStatus.isEmpty()) {
@@ -52,9 +104,12 @@ class BalancePanel final : public AudioProcessorEditor, private Timer {
       }
       reader.reset();
     }
-    bool wasLearning = r.learning;
     {
       std::lock_guard<std::mutex> l(guard);
+      stamp = owner.updated;
+      hasTrace = scopeButton.getToggleState() && owner.scopeReady;
+      if (hasTrace && stamp != oldStamp)
+        trace = owner.scope;
       r = owner.reading;
       stats = owner.current;
       live = owner.updated > 0 &&
@@ -67,7 +122,8 @@ class BalancePanel final : public AudioProcessorEditor, private Timer {
       r.target = owner.target.saved;
       r.progress = owner.target.seconds / 10;
     }
-    if (wasLearning && !r.learning && r.learned)
+    hasTrace = hasTrace && live && stats.stereo;
+    if (oldLearning && !r.learning && r.learned)
       owner.updateHostDisplay(
           AudioProcessor::ChangeDetails().withNonParameterStateChanged(true));
     learn.setEnabled(!pending);
@@ -88,12 +144,35 @@ class BalancePanel final : public AudioProcessorEditor, private Timer {
                       .getChildFile(owner.id + ".txt");
       advice = file.getSize() < 4096 ? file.loadFileAsString() : String();
     }
-    repaint();
+    if (finished || oldAdvice != advice || oldStamp != stamp || live != oldLive ||
+        oldLearning != r.learning || oldLearned != r.learned ||
+        oldTolerance != tolerance.getValue())
+      repaint();
   }
 
 public:
+  ~BalancePanel() override {
+    stopTimer();
+    owner.scopeEnabled.store(false, std::memory_order_relaxed);
+  }
   explicit BalancePanel(Monitor &m) : AudioProcessorEditor(m), owner(m) {
+    setOpaque(true);
     setSize(880, 746);
+    addAndMakeVisible(scopeButton);
+    scopeButton.setBounds(244, 78, 144, 28);
+    scopeButton.setClickingTogglesState(true);
+    scopeButton.onClick = [this] {
+      const bool enabled = scopeButton.getToggleState();
+      scopeButton.setButtonText(enabled ? "Tonal balance" : "Vectorscope");
+      deltaView.setVisible(!enabled);
+      hasTrace = false;
+      {
+        std::lock_guard<std::mutex> l(guard);
+        owner.scopeReady = false;
+      }
+      owner.scopeEnabled.store(enabled, std::memory_order_relaxed);
+      repaint();
+    };
     addAndMakeVisible(loadFile);
     loadFile.setBounds(398, 20, 154, 34);
     loadFile.onClick = [this] { choose(); };
@@ -125,6 +204,7 @@ public:
     tolerance.setBounds(655, 79, 205, 28);
     tolerance.onValueChange = [this] {
       owner.target.tolerance = float(tolerance.getValue());
+      repaint();
       owner.updateHostDisplay(
           AudioProcessor::ChangeDetails().withNonParameterStateChanged(true));
     };
@@ -143,20 +223,24 @@ public:
     label(live ? "MASTER  /  LIVE" : "MASTER  /  IDLE", 255, 24, 140, 15,
           live ? mint : dim);
     bool deltaMode = r.learned && deltaView.getToggleState();
-    label(deltaMode ? "Delta vs reference" : "Relative energy   /   3 s", 24,
-          81, 220, 17, white);
-    label(r.learned ? "Reference range" : "No reference", 246, 81, 150, 16,
-          gold);
+    const bool showScope = scopeButton.getToggleState();
+    label(showScope ? "Stereo vectorscope"
+                    : deltaMode ? "Delta vs reference" : "Relative energy   /   3 s",
+          24, 81, 215, 17, white);
+    if (showScope)
+      label(r.learned ? "Reference on" : "No reference", 405, 81, 145, 15, gold);
     label("Tolerance", 565, 81, 90, 16, dim);
     auto y = [deltaMode](double v) {
       return deltaMode ? 230 - int(std::clamp(v, -12., 12.) * 8.5)
                        : 128 + int(std::clamp(-v, 0., 60.) * 3.4);
     };
-    for (int j = deltaMode ? -12 : 0; j <= (deltaMode ? 12 : 60);
-         j += deltaMode ? 6 : 12) {
-      g.setColour(grid);
-      g.drawHorizontalLine(y(-j), 63, 856);
-      label(String(-j), 20, y(-j) - 11, 40, 14, dim);
+    if (!showScope) {
+      for (int j = deltaMode ? -12 : 0; j <= (deltaMode ? 12 : 60);
+           j += deltaMode ? 6 : 12) {
+        g.setColour(grid);
+        g.drawHorizontalLine(y(-j), 63, 856);
+        label(String(-j), 20, y(-j) - 11, 40, 14, dim);
+      }
     }
     StringArray hz{"20",    "40",   "80", "160", "320", "640",
                    "1.25k", "2.5k", "5k", "10k", "20k"};
@@ -169,15 +253,19 @@ public:
       if (r.learned && r.target[j] > -60) {
         double center = deltaMode ? 0 : r.target[j];
         int a = y(center + tol), b = y(center - tol);
-        g.setColour(gold.withAlpha(.22f));
-        g.fillRect(x, a, 76, b - a);
-        g.setColour(gold);
-        g.drawHorizontalLine(y(center), x, x + 76);
+        if (!showScope) {
+          g.setColour(gold.withAlpha(.22f));
+          g.fillRect(x, a, 76, b - a);
+          g.setColour(gold);
+          g.drawHorizontalLine(y(center), x, x + 76);
+        }
         if (std::abs(delta) > tol && std::abs(delta) > std::abs(worst)) {
           worst = delta;
           index = j;
         }
       }
+      if (showScope)
+        continue;
       if (active && (!deltaMode || r.target[j] > -60)) {
         bool outside = r.learned && r.target[j] > -60 && std::abs(delta) > tol;
         auto col = outside ? (r.deviationSeconds[j] >= 3 ? red : gold) : mint;
@@ -192,9 +280,13 @@ public:
       }
       label(hz[j], x - 9, 340, 50, 13, dim);
     }
-    label("20k", 831, 340, 41, 13, dim);
-    label("Hz", 19, 340, 32, 13, dim);
-    label("dB", 19, 364, 35, 13, dim);
+    if (showScope) {
+      drawScope(g);
+    } else {
+      label("20k", 831, 340, 41, 13, dim);
+      label("Hz", 19, 340, 32, 13, dim);
+      label("dB", 19, 364, 35, 13, dim);
+    }
     StringArray names{"LUFS M",   "LUFS S",   "LUFS I",
                       "Max dBTP", "Crest dB", "Sub L/R"};
     double values[] = {r.m,  r.s,     r.i,
