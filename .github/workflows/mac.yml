@@ -48,6 +48,7 @@ jobs:
           ditto -c -k --keepParent dist/Bridge dist/Cubase-Bridge.zip
           cd dist
           shasum -a 256 *.zip *.pkg > SHA256SUMS
+          shasum -a 256 -c SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: Cubase-Bridge-Universal
