@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="456" viewBox="0 0 1080 456" role="img" aria-labelledby="title description">
+<title id="title">Cubase Bridge signal flow</title>
+<desc id="description">Kick and bass monitors compare aligned FFT windows inside Cubase. Each instance sends meter readings to a local bridge. An optional MCP client can return a note to one instance.</desc>
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#17252b"/><stop offset="1" stop-color="#0b1017"/></linearGradient>
+ <linearGradient id="bass" x2="0" y2="1"><stop stop-color="#5aebc4" stop-opacity=".45"/><stop offset="1" stop-color="#5aebc4" stop-opacity=".02"/></linearGradient>
+ <linearGradient id="kick" x2="0" y2="1"><stop stop-color="#ffbb62" stop-opacity=".48"/><stop offset="1" stop-color="#ffbb62" stop-opacity=".03"/></linearGradient>
+ <path id="a" d="M56 293 C100 291 108 279 134 234 S179 151 206 207 S233 255 262 267 S310 250 337 267 S400 289 464 292"/>
+ <path id="b" d="M56 295 C144 287 148 274 176 248 S206 226 227 177 S260 231 277 252 S309 258 334 229 S361 270 390 276 S419 230 440 266 L464 289"/>
+</defs>
+<rect width="1080" height="456" rx="20" fill="url(#bg)"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#f3f6fa">
+<g font-size="16" letter-spacing="2" font-weight="bold" fill="#a5bec6">
+<text x="32" y="42">IN CUBASE</text><text x="650" y="42">OPTIONAL BRIDGE</text>
+</g>
+<rect x="30" y="65" width="460" height="324" rx="14" fill="#10171e" stroke="#394952"/>
+<text x="55" y="107" font-size="26" font-weight="bold">Cubase Monitor</text>
+<text x="463" y="104" text-anchor="end" fill="#a8bdc6" font-size="17">VST3 × 2</text>
+<g font-size="18"><circle cx="62" cy="142" r="6" fill="#5aebc4"/><text x="77" y="148">Bass · Bus</text><circle cx="231" cy="142" r="6" fill="#ffbb62"/><text x="246" y="148">Kick · Reference</text></g>
+<path d="M56 185H464 M56 222H464 M56 259H464 M56 296H464 M153 165V296 M257 165V296 M361 165V296" stroke="#293640"/>
+<use href="#a" fill="url(#kick)" stroke="#ffbb62" stroke-width="3"/><use href="#b" fill="url(#bass)" stroke="#5aebc4" stroke-width="3"/>
+<g font-size="16" fill="#abbaC6"><text x="56" y="318">20 Hz</text><text x="464" y="318" text-anchor="end">300 Hz</text></g>
+<text x="260" y="362" font-size="19" text-anchor="middle" fill="#dbe7eb">Spectrum  ·  Phase  ·  Masking</text>
+<g fill="#172630" stroke="#3a505d"><rect x="650" y="65" width="398" height="123" rx="14"/><rect x="650" y="266" width="398" height="123" rx="14"/></g>
+<g font-size="24" font-weight="bold"><text x="678" y="113">Cubase Bridge</text><text x="678" y="312">MCP client</text></g>
+<g font-size="18" fill="#bbccd6"><text x="678" y="149">Collects meters by instance ID</text><text x="678" y="348">Interprets readings and writes a note</text></g>
+<path d="M490 128H640 M818 188V255 M880 266V199" fill="none" stroke="#65eac6" stroke-width="2.5"/>
+<path d="M649 128l-12 -6v12z M818 265l-6 -12h12z M880 189l-6 12h12z" fill="#65eac6"/>
+<path d="M650 167H570V335H502" stroke="#bca7ff" stroke-width="2.5" stroke-dasharray="6 5" fill="none"/>
+<path d="M491 335l13 -6v12z" fill="#bca7ff"/>
+<g font-size="17" text-anchor="middle"><text x="570" y="111" fill="#65eac6">UDP meters</text><text x="570" y="363" fill="#cebfff">Local note</text></g>
+<g font-size="17" fill="#c6d6dd"><text x="797" y="233" text-anchor="end">Readings</text><text x="902" y="233">Advice</text></g>
+<text x="32" y="429" fill="#b1c2cb" font-size="17">Audio stays in Cubase. Only numerical measurements go to the bridge.</text>
+</g></svg>
