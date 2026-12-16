@@ -1,6 +1,8 @@
 name: Cubase Bridge macOS Universal
 on:
   workflow_dispatch:
+  push:
+    branches: [build/universal-030-caef596]
 permissions:
   contents: read
 jobs:
@@ -42,6 +44,7 @@ jobs:
           pkgutil --payload-files dist/Cubase-Bridge-Universal.pkg | grep 'Contents/MacOS/Cubase Monitor'
           pkgutil --payload-files dist/Cubase-Bridge-Universal.pkg | grep 'Contents/MacOS/Cubase Balance'
           cp bridge.py engine.py Bridge.command Monitor.command Setup.command LEGGIMI.md README.md dist/Bridge/
+          cp -R docs dist/Bridge/
           ditto -c -k --keepParent dist/Bridge dist/Cubase-Bridge.zip
           cd dist
           shasum -a 256 *.zip *.pkg > SHA256SUMS
