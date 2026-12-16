@@ -1,0 +1,157 @@
+#pragma once
+#include "Compare.h"
+#include <atomic>
+#include <ebur128.h>
+#include <mutex>
+#include <shared_mutex>
+inline std::shared_mutex loudnessLock;
+
+using Profile = std::array<double, 10>;
+constexpr int edges[] = {20,   40,   80,   160,   320,  640,
+                         1250, 2500, 5000, 10000, 20000};
+struct Reading {
+  Profile tone{}, target{};
+  double progress = 0, m = -120, s = -120, i = -120, tp = -120, crest = 0,
+         onset = 0, pitch = 0, subCorr = 0;
+  bool learned = false, learning = false, hasSub = false;
+  unsigned gaps = 0;
+};
+struct Target {
+  std::mutex mutex;
+  Profile saved{}, sum{};
+  double seconds = 0;
+  bool learned = false, learning = false;
+  std::atomic<float> tolerance{3.f};
+  std::atomic<bool> reset{false};
+  void capture(bool enable) {
+    std::lock_guard<std::mutex> l(mutex);
+    learning = enable;
+    seconds = 0;
+    sum = {};
+  }
+  void update(Reading &r, double dt, bool active) {
+    std::lock_guard<std::mutex> l(mutex);
+    if (learning && active) {
+      seconds += dt;
+      for (int j = 0; j < 10; j++)
+        sum[j] += dt * std::pow(10., r.tone[j] / 10);
+      if (seconds >= 10) {
+        for (int j = 0; j < 10; j++)
+          saved[j] = db(std::sqrt(sum[j] / seconds));
+        learned = true;
+        learning = false;
+      }
+    }
+    r.learned = learned;
+    r.learning = learning;
+    r.progress = seconds / 10;
+    r.target = saved;
+  }
+};
+struct Analysis {
+  ebur128_state *state = nullptr;
+  long long next = -1;
+  unsigned seq = 0, gaps = 0;
+  double elapsed = 0, prev = -120;
+  Profile avg{};
+  double smooth = 0;
+  std::array<float, 2 * Frame::N> samples{};
+  ~Analysis() {
+    if (state)
+      ebur128_destroy(&state);
+  }
+  void process(const Frame &f, const Snapshot &snap, Reading &r,
+               Target &target) {
+    constexpr int N = Frame::N;
+    double dt = N / f.rate;
+    bool reset = target.reset.exchange(false);
+    if (reset)
+      gaps = 0;
+    if (state && f.seq != seq)
+      ++gaps;
+    if (!state || next != f.start || seq != f.seq || reset) {
+      std::unique_lock<std::shared_mutex> exclusive(loudnessLock);
+      if (state)
+        ebur128_destroy(&state);
+      state = ebur128_init(f.channels, (unsigned long)f.rate,
+                           EBUR128_MODE_I | EBUR128_MODE_S |
+                               EBUR128_MODE_TRUE_PEAK | EBUR128_MODE_HISTOGRAM);
+      elapsed = 0;
+      avg = {};
+      smooth = 0;
+      prev = -120;
+    }
+    next = f.start < 0 ? -1 : f.start + N;
+    seq = f.seq + 1;
+    r.gaps = gaps;
+    r.crest = snap.stats.peak - snap.stats.rms;
+    for (int k = 0; k < N; k++) {
+      samples[f.channels * k] = f.l[k];
+      if (f.channels == 2)
+        samples[2 * k + 1] = f.r[k];
+    }
+    for (int k = 0; k < N; k += 128) {
+      double power = 0;
+      for (int j = k; j < k + 128; j++)
+        power += f.l[j] * f.l[j] + f.r[j] * f.r[j];
+      double level = db(std::sqrt(power / 256));
+      if (level > -50 && (elapsed > 0 || k > 0))
+        r.onset = std::max(r.onset, level - std::max(-90., prev));
+      prev = level;
+    }
+    std::shared_lock<std::shared_mutex> access(loudnessLock);
+    if (state && !ebur128_add_frames_float(state, samples.data(), N)) {
+      elapsed += dt;
+      double v = 0;
+      if (elapsed >= .4 && !ebur128_loudness_momentary(state, &v) &&
+          std::isfinite(v))
+        r.m = v;
+      if (elapsed >= 3 && !ebur128_loudness_shortterm(state, &v) &&
+          std::isfinite(v))
+        r.s = v;
+      if (elapsed >= .4 && !ebur128_loudness_global(state, &v) &&
+          std::isfinite(v))
+        r.i = v;
+      for (int j = 0; j < f.channels; j++)
+        if (!ebur128_true_peak(state, j, &v))
+          r.tp = std::max(r.tp, db(v));
+    }
+    access.unlock();
+    Profile power{};
+    double total = 0, best = 0;
+    for (int k = 1; k < N / 2; k++) {
+      double hz = k * f.rate / N;
+      if (hz < 20 || hz >= 20000)
+        continue;
+      int band = 0;
+      while (band < 9 && hz >= edges[band + 1])
+        ++band;
+      double p = snap.power[k];
+      power[band] += p;
+      total += p;
+      if (hz >= 30 && hz <= 500 && k + 1 < N / 2 && p > best &&
+          p > snap.power[k - 1] && p >= snap.power[k + 1]) {
+        best = p;
+        double l = snap.level(k - 1), c = snap.level(k), h = snap.level(k + 1);
+        r.pitch =
+            (k + std::clamp(.5 * (l - h) / std::min(-.0001, l + h - 2 * c), -.5,
+                            .5)) *
+            f.rate / N;
+      }
+    }
+    if (best < .12 * total || snap.stats.rms < -55)
+      r.pitch = 0;
+    bool active = snap.stats.rms > -60 && total > 0;
+    double alpha = std::exp(-dt / 3);
+    if (active)
+      smooth = smooth * alpha + 1 - alpha;
+    for (int j = 0; j < 10; j++) {
+      if (active)
+        avg[j] = avg[j] * alpha + (1 - alpha) * power[j] / total;
+      r.tone[j] = db(std::sqrt(power[j] / std::max(total, 1e-20)));
+    }
+    target.update(r, dt, active);
+    for (int j = 0; j < 10; j++)
+      r.tone[j] = db(std::sqrt(avg[j] / std::max(smooth, 1e-20)));
+  }
+};

@@ -1,7 +1,5 @@
 name: Cubase Bridge macOS Universal
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,19 +23,25 @@ jobs:
       - name: Build universal VST3
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
-          cmake --build build --config Release --target Monitor_VST3 --parallel 3
+          cmake --build build --config Release --target AnalysisChecks
+          ./build/AnalysisChecks
+          cmake --build build --config Release --target Monitor_VST3 Balance_VST3 --parallel 3
       - name: Verify and package
         run: |
-          plugin="build/Monitor_artefacts/Release/VST3/Cubase Monitor.vst3"
-          lipo "$plugin/Contents/MacOS/Cubase Monitor" -verify_arch arm64 x86_64
-          codesign --force --sign - "$plugin"
-          codesign --verify --strict "$plugin"
-          mkdir -p dist/Bridge
-          mkdir -p staging
-          ditto "$plugin" "staging/Cubase Monitor.vst3"
-          pkgbuild --root staging --install-location /Library/Audio/Plug-Ins/VST3 --identifier io.github.gio-dev-bio.cubasemonitor --version 0.2.0 dist/Cubase-Bridge-Universal.pkg
+          mkdir -p dist/Bridge staging
+          for name in Monitor Balance; do
+            plugin="build/${name}_artefacts/Release/VST3/Cubase $name.vst3"
+            lipo "$plugin/Contents/MacOS/Cubase $name" -verify_arch arm64 x86_64
+            mkdir -p "$plugin/Contents/Resources"
+            cp docs/libebur128-LICENSE.txt "$plugin/Contents/Resources/"
+            codesign --force --sign - "$plugin"
+            codesign --verify --strict "$plugin"
+            ditto "$plugin" "staging/Cubase $name.vst3"
+          done
+          pkgbuild --root staging --install-location /Library/Audio/Plug-Ins/VST3 --identifier io.github.gio-dev-bio.cubasemonitor --version 0.3.0 dist/Cubase-Bridge-Universal.pkg
           pkgutil --payload-files dist/Cubase-Bridge-Universal.pkg | grep 'Contents/MacOS/Cubase Monitor'
-          cp bridge.py Bridge.command Monitor.command Setup.command LEGGIMI.md README.md dist/Bridge/
+          pkgutil --payload-files dist/Cubase-Bridge-Universal.pkg | grep 'Contents/MacOS/Cubase Balance'
+          cp bridge.py engine.py Bridge.command Monitor.command Setup.command LEGGIMI.md README.md dist/Bridge/
           ditto -c -k --keepParent dist/Bridge dist/Cubase-Bridge.zip
           cd dist
           shasum -a 256 *.zip *.pkg > SHA256SUMS

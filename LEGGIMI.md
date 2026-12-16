@@ -1,4 +1,14 @@
-# Cubase Bridge + Monitor 0.2.0 | macOS
+# Anteprima sorgenti 0.3.0 — non compilata
+
+Il pacchetto 0.2.0 contiene solo Monitor. Per 0.3.0 usare la versione corrispondente del bridge. Le build GitHub sono manuali.
+
+Sul master posizionare Cubase Balance come ultimo insert. Riprodurre la sola reference per 10 secondi attivi con Learn reference, evitando una doppia elaborazione. Tornare al mix e premere Reset meters. Confrontare sezioni simili. Le dieci bande sono normalizzate per energia, con tolleranza predefinita ±3 dB. Dopo un salto o un loop la loudness integrata riparte. I picchi ai confini possono sfuggire. Verificare sempre con un meter validato.
+
+Il bridge aggiunge spectrum, mix_review, trend, key_candidates, snapshot, mapped_control e measure_change. Consultare README.md per il mapping. I controlli estesi sono disabilitati salvo CUBASE_BRIDGE_WRITE=1. La destinazione MIDI dipende dalle assegnazioni di Cubase e non viene selezionata tramite ID.
+
+---
+
+## Cubase Bridge + Monitor | macOS
 
 Prototipo sorgente per Cubase Pro 16. Testare su una copia di progetto. Richiede connessione durante la build, Xcode Command Line Tools e Python 3.12 (3.10–3.11 ammessi). Da Terminale, se necessario, eseguire xcode-select --install e installare Python 3.12 da python.org. Con Homebrew è possibile usare brew install python@3.12.
 

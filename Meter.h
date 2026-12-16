@@ -8,7 +8,7 @@ struct Frame {
   std::array<float, N> l{}, r{};
   double rate = 0;
   long long start = -1;
-  int role = 0;
+  int role = 0, channels = 2;
   unsigned seq = 0;
 };
 

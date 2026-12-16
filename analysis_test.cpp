@@ -1,0 +1,33 @@
+#include "Analysis.h"
+#include <cassert>
+#include <cmath>
+
+int main() {
+  Analysis analyzer;
+  Target target;
+  Frame frame;
+  Snapshot spectrum;
+  frame.rate = spectrum.rate = 48000;
+  frame.start = 0;
+  spectrum.power[10] = 1;
+  for (int k = 0; k < Frame::N; ++k)
+    frame.l[k] = frame.r[k] =
+        0.5f * std::sin(2 * 3.141592653589793 * 170 * k / Frame::N);
+  spectrum.stats = analyse(frame);
+  target.capture(true);
+  for (int n = 0; n < 65; ++n) {
+    Reading r;
+    analyzer.process(frame, spectrum, r, target);
+    assert(r.tp > -6.2 && r.tp < -5.8);
+    if (n > 20)
+      assert(r.s > -8 && r.s < -5 && r.i > -8 && r.i < -5);
+    assert(r.gaps == 0);
+    frame.start += Frame::N;
+    ++frame.seq;
+  }
+  assert(target.learned && std::abs(target.saved[1]) < 0.01);
+  frame.seq++;
+  Reading dropped;
+  analyzer.process(frame, spectrum, dropped, target);
+  assert(dropped.gaps == 1 && dropped.s == -120 && dropped.learned);
+}

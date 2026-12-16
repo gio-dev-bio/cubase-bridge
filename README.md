@@ -1,15 +1,28 @@
 # Cubase Bridge
 
-[![macOS Universal build](https://github.com/gio-dev-bio/cubase-bridge/actions/workflows/mac.yml/badge.svg?branch=main)](https://github.com/gio-dev-bio/cubase-bridge/actions/workflows/mac.yml)
-**v0.2.0** · Development preview · macOS · Apple Silicon & Intel
+[Last packaged version · 0.2.0](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/49816217209)
+**0.3.0 source preview** · Not built or validated in Cubase · macOS · Apple Silicon & Intel
 
 Compare two tracks in Cubase while the mix plays. **Cubase Monitor** is a VST3 analyzer that shows where a kick and bass share energy and how their phase differs across the low end. **Cubase Bridge** lets an optional AI client read meter values and send a short mix note back to a specific track.
 
-[Get the macOS build](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/49816217209#artifacts) · [Installation](#installation) · [MCP setup](#connect-an-mcp-client) · [Guida in italiano](LEGGIMI.md)
+[Get 0.2.0 · Monitor only](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/49816217209#artifacts) · [Installation](#installation) · [MCP setup](#connect-an-mcp-client) · [Guida in italiano](LEGGIMI.md)
 
 ![Two Cubase Monitor instances compare bass and kick in the DAW. Meter readings travel to a local bridge and an MCP client. A note returns to the selected instance.](docs/signal-flow.svg)
 
 *Signal flow for a kick and bass comparison. The curves are illustrative.*
+
+## Cubase Balance · master insert
+
+> **Source preview only.** The 0.2.0 package does not contain Balance. Builds now run manually. Match the Python bridge to the plug-in version.
+
+Insert **Cubase Balance** last on Stereo Out. The analyzer passes audio through unchanged. It measures the signal at the insert, so any later gain changes are outside the measurement.
+
+1. Play a comparable section of a reference through this insert **alone**. Avoid processing an already mastered reference through your mix bus chain. Click **Learn reference** and feed 10 seconds of active audio.
+2. Switch back to your mix, click **Reset meters** and play the corresponding section. The reference stays in the plug-in state. Save the project to keep it. There is no built-in genre target.
+3. Read the ten bars as **relative energy**. Each frame is normalized by total power between 20 Hz and 20 kHz. The display smooths the proportions over approximately three seconds. The amber range is centered on the learned profile. Tolerance defaults to ±3 dB and can be set from 1 to 9 dB. Bands below the reference floor (−60 dB) are excluded from alerts.
+4. Check the largest deviation by ear. A changing arrangement can move several bars at once. The display also flags negative stereo or 20–120 Hz correlation, held peaks at or above 0 dBTP and missing frames. It does not apply EQ, gain or limiting.
+
+**Metering.** Momentary, short-term and integrated loudness plus held true peak use [libebur128 1.2.6](docs/libebur128-LICENSE.txt). A timeline jump, loop restart, dropped window or manual reset restarts accumulation. Use a continuous playback pass for integrated readings. Complete 8,192-sample windows only are analyzed. This preview can miss boundary peaks and has not been validated as a delivery meter. Crest is sample peak minus RMS. Attack rise is the largest eligible increase between 128-sample RMS blocks.
 
 ## Compare a kick and bass
 
@@ -32,7 +45,7 @@ Only the tracks you want to inspect need an insert. The first three views work w
 
 ### VST3 plug-in
 
-1. Open the [v0.2.0 build](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/49816217209) and download **Cubase-Bridge-Universal** under **Artifacts**. If the artifact has expired, use the [latest successful build](https://github.com/gio-dev-bio/cubase-bridge/actions/workflows/mac.yml).
+1. Open the [v0.2.0 build](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/49816217209) and download **Cubase-Bridge-Universal** under **Artifacts**. This artifact contains Monitor only. A future 0.3.0 package will contain both inserts.
 2. Extract the archive. From the extracted folder, run `shasum -a 256 -c SHA256SUMS` before unpacking the inner ZIP.
 3. Quit Cubase and install `Cubase-Bridge-Universal.pkg`. It installs **Cubase Monitor.vst3** in `/Library/Audio/Plug-Ins/VST3` for all users. Check for duplicate copies in your user plug-in folder.
 4. Reopen Cubase and search for **Cubase Monitor** in the insert menu.
@@ -75,7 +88,25 @@ With playback running, try this request in your client:
 | `send_advice` | Uses the full instance ID returned by `meters` within the last five minutes. Accepts up to 400 characters and six lines. Send an empty message to clear the note. |
 | `control` | Sends an optional MIDI pulse for play, stop, cycle, mute or solo. Disabled by default. |
 
-The AI model runs through your client. It receives numerical summaries, not the plug-in’s detailed spectrum or phase plots. The bridge cannot infer an exact phase offset from those summaries.
+### Additional tools in the 0.3.0 sources
+
+The listener remains active after the first capture. It holds up to 256 frames per ID for up to 64 IDs. Use one client at a time. The AI model runs through your client, which must call these tools to interpret results or send advice. No API credentials or continuous cloud requests are required by the plug-ins.
+
+| Tool | Use |
+| --- | --- |
+| `spectrum` | Read a recent FFT magnitude range up to 20 kHz or Nyquist. Magnitudes use 0.5 dB steps. The separate mono phase array starts at bin 0 and covers bins 0–255. Multiply bin index by sample rate / 8192 for Hz. |
+| `mix_review` | Compare 2–12 IDs in one project. Returns the strongest common bin for each pair, the median shared peak and phase when available. Matches require the same project sample and rate, received within 500 ms. Very short loops can repeat positions. |
+| `trend` | Inspect up to 15 seconds of recent levels, attack and correlation. |
+| `key_candidates` | Rank major/minor candidates from spectral peaks. Scores are heuristic. The dominant 30–500 Hz peak in meters can be a harmonic, not the fundamental. |
+| `snapshot` | Measure A then B over equivalent passages. Compare peak, median RMS and band changes in dB. |
+| `mapped_control` | Preview a CC message. Sending requires a local opt-in and explicit apply flag. |
+| `measure_change` | Capture A, send one mapped continuous CC, wait 300 ms, then capture B. Leaves the new setting in place. |
+
+Example request for a compatible client:
+
+> Read meters, identify Kick, Bass and Master, and run mix_review on their IDs. Check the master against its learned reference. Report alignment and any missing data. Send the Bass instance one listening test via send_advice. Do not send MIDI.
+
+**Control limits.** The bridge cannot see which Cubase channel is selected, discover arbitrary routing destinations, read plug-in parameter values or confirm mixer state. A measured change can also reflect a different part of the song. Keep automation write off during initial tests, use a copy and record original settings. The instance ID in measure_change identifies the audio to observe, not the MIDI destination.
 
 <details>
 <summary><strong>Optional MIDI Remote mapping</strong></summary>
@@ -87,6 +118,8 @@ Map momentary buttons on MIDI channel 16. Trigger only on press (127), ignoring 
 | CC | 20 | 21 | 22 | 23 | 24 |
 | --- | --- | --- | --- | --- | --- |
 | Action | Play | Stop | Toggle cycle | Toggle selected channel mute | Toggle selected channel solo |
+
+For optional 0.3.0 controls, manually map CC 25 to a fader, 26 to pan, 27–34 to Quick Controls 1–8 and 35–42 to send levels 1–8. Reserve CC 43–46 for momentary user-defined routing commands if available. Names are fader, pan, quick1–8, send1–8, route1–4. Continuous values are raw MIDI 0–127, not dB. These controls require both the port and `CUBASE_BRIDGE_WRITE=1` in the server environment. A route pulse only invokes an existing mapping. No automatic channel discovery or route creation.
 
 Test Stop first. The bridge reports MIDI transmission only. It cannot confirm the resulting mixer state. Unset the variable to disable control.
 
@@ -106,7 +139,7 @@ If the display waits for matching samples, play a longer section with both chann
 <details>
 <summary><strong>Data handling</strong></summary>
 
-Meter packets go to `127.0.0.1:48761` over unauthenticated UDP. Other local processes can read or imitate packets. The client may send measurements to its model provider. No audio samples are sent to the bridge.
+Meter packets go to `127.0.0.1:48761` over unauthenticated UDP. Other local processes can read or imitate packets. The client may send measurements to its model provider. No raw audio samples are sent to the bridge. Version 0.3 transmits detailed spectral measurements including low-frequency phase. Treat those measurements as sensitive project data.
 
 The status line reports whether the bridge received measurements in the last ten seconds. Notes and receipt markers persist in `~/Library/Application Support/CubaseBridge`. Avoid sensitive content. You can remove these files after closing the plug-in and bridge.
 
@@ -114,7 +147,7 @@ The status line reports whether the bridge received measurements in the last ten
 
 ## Build from source
 
-On macOS with Xcode Command Line Tools and Python 3.12, run `bash Installa.command` from the repository root. The script runs the tests, downloads JUCE 8.0.6 with a pinned SHA-256 checksum, builds both architectures and installs the plug-in in `~/Library/Audio/Plug-Ins/VST3` unless a copy already exists there.
+On macOS with Xcode Command Line Tools and Python 3.12, run `bash Installa.command` from the repository root. The script runs the tests, downloads JUCE 8.0.6 with a pinned SHA-256 checksum, downloads libebur128 1.2.6, builds both plug-ins for both architectures and installs the plug-in in `~/Library/Audio/Plug-Ins/VST3` unless a copy already exists there.
 
 [Audio processor](Monitor.cpp) · [Comparison math](Compare.h) · [Editor](Panel.h) · [MCP server](bridge.py) · [Build workflow](.github/workflows/mac.yml)
 

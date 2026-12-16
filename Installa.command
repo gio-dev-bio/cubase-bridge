@@ -14,16 +14,22 @@ c++ -std=c++17 test.cpp -o .venv/testDSP
 .venv/testDSP
 python test.py
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
-cmake --build build --config Release --target Monitor_VST3 --parallel 3
-plugin="build/Monitor_artefacts/Release/VST3/Cubase Monitor.vst3"
-lipo -verify_arch arm64 x86_64 "$plugin/Contents/MacOS/Cubase Monitor"
-codesign --force --sign - "$plugin"
-codesign --verify --strict "$plugin"
+cmake --build build --config Release --target AnalysisChecks
+./build/AnalysisChecks
+cmake --build build --config Release --target Monitor_VST3 Balance_VST3 --parallel 3
 dest="$HOME/Library/Audio/Plug-Ins/VST3"
 mkdir -p "$dest"
-if [ -e "$dest/Cubase Monitor.vst3" ]; then
- echo "Plugin esistente conservato. Nuovo bundle in $plugin"
-else
- ditto "$plugin" "$dest/Cubase Monitor.vst3"
- echo "Plugin installato. Avvia Cubase e Monitor.command."
-fi
+for name in Monitor Balance; do
+  plugin="build/${name}_artefacts/Release/VST3/Cubase $name.vst3"
+  lipo "$plugin/Contents/MacOS/Cubase $name" -verify_arch arm64 x86_64
+  mkdir -p "$plugin/Contents/Resources"
+  cp docs/libebur128-LICENSE.txt "$plugin/Contents/Resources/"
+  codesign --force --sign - "$plugin"
+  codesign --verify --strict "$plugin"
+  if [ -e "$dest/Cubase $name.vst3" ]; then
+    echo "Plugin esistente conservato. Nuovo bundle in $plugin"
+  else
+    ditto "$plugin" "$dest/Cubase $name.vst3"
+    echo "Installato Cubase $name"
+  fi
+done

@@ -9,6 +9,7 @@ class MonitorPanel final : public AudioProcessorEditor, private Timer {
   bool seen = false;
   using Ptr = std::shared_ptr<const Snapshot>;
   Ptr a, b;
+  Reading levels;
   const Colour mint{0xff65eac6}, gold{0xffffbf63}, ink{0xffeef3f6},
       dim{0xffa4afb8}, line{0xff31383f};
   void timerCallback() override {
@@ -20,6 +21,7 @@ class MonitorPanel final : public AudioProcessorEditor, private Timer {
     auto fresh = [now](const Ptr &f) { return now - f->time < 1250; };
     {
       std::lock_guard<std::mutex> lock(guard);
+      levels = owner.reading;
       for (auto &e : streams)
         if (e.first != owner.id) {
           next.add(e.first);
@@ -237,6 +239,10 @@ public:
     label(seen ? "Bridge received data recently"
                : "Bridge reception unconfirmed",
           24, 534, 400, 15, seen ? mint : dim);
+    if (a)
+      label("M " + (levels.m <= -120 ? String("--") : String(levels.m, 1)) +
+                " LUFS   /   " + String(levels.tp, 1) + " dBTP",
+            326, 534, 260, 14, mint);
     label(a ? String(a->rate / 1000., 1) + " kHz   /   8192 samples" : "Idle",
           595, 534, 200, 15, dim);
   }

@@ -1,4 +1,4 @@
-#include "Compare.h"
+#include "Analysis.h"
 #include <deque>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
@@ -16,6 +16,11 @@ std::map<String, Stream> streams;
 
 class Monitor final : public juce::AudioProcessor, private juce::Thread {
   friend class MonitorPanel;
+  friend class BalancePanel;
+  Target target;
+  Reading reading;
+  Stats current{-120, -120, 0};
+  double updated = 0;
   long long expected = -1;
   const juce::StringArray roles{"Mix",   "Kick",  "Bass", "Drums",
                                 "Music", "Voice", "FX"};
@@ -88,6 +93,7 @@ public:
         std::copy_n(b.getReadPointer(0, off), n, f.l.data() + pos);
         std::copy_n(b.getReadPointer(b.getNumChannels() - 1, off), n,
                     f.r.data() + pos);
+        f.channels = b.getNumChannels();
         f.rate = getSampleRate();
         f.role = role->getIndex();
         f.seq = seq;
@@ -108,6 +114,7 @@ public:
     constexpr int N = Frame::N;
     juce::dsp::WindowingFunction<float> window(
         N, juce::dsp::WindowingFunction<float>::hann);
+    Analysis analysis;
     while (!threadShouldExit()) {
       int i, n, j, m;
       queue.prepareToRead(1, i, n, j, m);
@@ -125,12 +132,21 @@ public:
       view->time = juce::Time::getMillisecondCounterHiRes();
       std::array<float, 2 * N> buf{};
       std::array<double, 5> bands{};
+      double ll = 0, rr = 0, lr = 0;
       for (auto *ch : {&f.l, &f.r}) {
         std::copy_n(ch->data(), N, buf.data());
         window.multiplyWithWindowingTable(buf.data(), N);
         fft.performRealOnlyForwardTransform(buf.data(), true);
         for (int k = 1; k < N / 2; k++) {
           std::complex<float> c(buf[2 * k], buf[2 * k + 1]);
+          if (k * f.rate / N >= 20 && k * f.rate / N < 120) {
+            if (ch == &f.l)
+              ll += std::norm(c);
+            else {
+              rr += std::norm(c);
+              lr += 2 * std::real(view->mid[k] * std::conj(c));
+            }
+          }
           view->mid[k] += 0.5f * c;
           view->power[k] += 0.5f * std::norm(c);
           double hz = k * f.rate / N;
@@ -143,10 +159,54 @@ public:
                             : 4] += std::norm(c);
         }
       }
+      Reading data;
+      analysis.process(f, *view, data, target);
+      if (ll * rr > 1e-14 && (ll + rr) > 1e-6 * N * N) {
+        data.hasSub = true;
+        data.subCorr = lr / std::sqrt(ll * rr);
+      }
       auto *obj = new juce::DynamicObject();
       juce::var msg(obj);
       obj->setProperty("id", id);
+#if CB_MASTER
+      obj->setProperty("bus", "Master");
+#else
       obj->setProperty("bus", roles[f.role]);
+#endif
+      obj->setProperty("start", juce::String(f.start));
+      obj->setProperty("lufs_m", data.m);
+      obj->setProperty("lufs_s", data.s);
+      obj->setProperty("lufs_i", data.i);
+      obj->setProperty("true_peak", data.tp);
+      obj->setProperty("crest", data.crest);
+      obj->setProperty("rise", data.onset);
+      obj->setProperty("dominant_hz", data.pitch);
+      obj->setProperty("gaps", int(data.gaps));
+      if (data.hasSub)
+        obj->setProperty("sub_corr", data.subCorr);
+      juce::Array<juce::var> curve, reference;
+      for (auto x : data.tone)
+        curve.add(x);
+      obj->setProperty("tone", juce::var(curve));
+      if (data.learned) {
+        for (auto x : data.target)
+          reference.add(x);
+        obj->setProperty("target", juce::var(reference));
+        obj->setProperty("tolerance", double(target.tolerance.load()));
+      }
+      std::array<unsigned char, N / 2 + 256> raw{};
+      for (int k = 0; k < N / 2; k++)
+        raw[k] = static_cast<unsigned char>(
+            std::clamp(std::round(2 * (view->level(k) + 116)), 0., 255.));
+      for (int k = 0; k < 256; k++)
+        raw[N / 2 + k] =
+            std::abs(view->mid[k]) < .001 * N / 2
+                ? 255
+                : static_cast<unsigned char>(
+                      std::clamp(std::round(127 + 127 * std::arg(view->mid[k]) /
+                                                      3.14159265359),
+                                 0., 254.));
+      obj->setProperty("fft", juce::Base64::toBase64(raw.data(), raw.size()));
       obj->setProperty("seq", int(f.seq));
       obj->setProperty("rate", f.rate);
       obj->setProperty("peak", s.peak);
@@ -161,6 +221,9 @@ public:
       queue.finishedRead(1);
       {
         std::lock_guard<std::mutex> lock(guard);
+        reading = data;
+        current = s;
+        updated = view->time;
         auto &stream = streams[id];
         stream.name = roles[view->role] + "  " + id.substring(0, 6);
         if (!stream.frames.empty() &&
@@ -177,16 +240,36 @@ public:
     }
   }
   void getStateInformation(juce::MemoryBlock &b) override {
-    juce::MemoryOutputStream(b, false).writeInt(role->getIndex());
+    juce::MemoryOutputStream out(b, false);
+    out.writeInt(role->getIndex());
+#if CB_MASTER
+    std::lock_guard<std::mutex> l(target.mutex);
+    out.writeBool(target.learned);
+    out.writeFloat(target.tolerance.load());
+    for (double x : target.saved)
+      out.writeDouble(x);
+#endif
   }
   void setStateInformation(const void *p, int n) override {
+#if CB_MASTER
+    if (n == 89) {
+      juce::MemoryInputStream in(p, 89, false);
+      in.readInt();
+      std::lock_guard<std::mutex> l(target.mutex);
+      target.learning = false;
+      target.learned = in.readBool();
+      target.tolerance = juce::jlimit(1.f, 9.f, in.readFloat());
+      for (auto &x : target.saved)
+        x = juce::jlimit(-120., 0., in.readDouble());
+    }
+#endif
     if (n == 4)
       *role = juce::jlimit(0, roles.size() - 1,
                            juce::MemoryInputStream(p, 4, false).readInt());
   }
   bool hasEditor() const override { return true; }
   juce::AudioProcessorEditor *createEditor() override;
-  const juce::String getName() const override { return "Cubase Monitor"; }
+  const juce::String getName() const override { return JucePlugin_Name; }
   double getTailLengthSeconds() const override { return 0; }
   bool acceptsMidi() const override { return false; }
   bool producesMidi() const override { return false; }
@@ -196,7 +279,11 @@ public:
   const juce::String getProgramName(int) override { return {}; }
   void changeProgramName(int, const juce::String &) override {}
 };
+#if CB_MASTER
+#include "BalancePanel.h"
+#else
 #include "Panel.h"
+#endif
 juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() {
   return new Monitor();
 }
