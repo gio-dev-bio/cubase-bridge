@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   mac:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -35,7 +35,7 @@ jobs:
           mkdir -p dist/Bridge
           mkdir -p staging
           ditto "$plugin" "staging/Cubase Monitor.vst3"
-          pkgbuild --root staging --install-location /Library/Audio/Plug-Ins/VST3 --identifier io.github.gio-dev-bio.cubasemonitor --version 0.1.0 dist/Cubase-Bridge-Universal.pkg
+          pkgbuild --root staging --install-location /Library/Audio/Plug-Ins/VST3 --identifier io.github.gio-dev-bio.cubasemonitor --version 0.2.0 dist/Cubase-Bridge-Universal.pkg
           pkgutil --payload-files dist/Cubase-Bridge-Universal.pkg | grep 'Contents/MacOS/Cubase Monitor'
           cp bridge.py Bridge.command Monitor.command Setup.command LEGGIMI.md README.md dist/Bridge/
           ditto -c -k --keepParent dist/Bridge dist/Cubase-Bridge.zip

@@ -1,5 +1,10 @@
 import json, os, re, socket, sys, time
 from typing import Literal
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+folder = Path.home() / "Library/Application Support/CubaseBridge"
+last_seen = {}
 from mcp.server.fastmcp import FastMCP
 
 server = FastMCP("Cubase Bridge")
@@ -41,8 +46,29 @@ def meters(seconds: float=1.0) -> dict[str,object]:
             p["peak_max"]=max(old.get("peak_max",-120),p["peak"])
             p["windows"]=old.get("windows",0)+1
             results[key]=p
+    now=time.monotonic()
+    if results:
+        folder.mkdir(parents=True,exist_ok=True,mode=0o700)
+    for ident in results:
+        last_seen[ident]=now
+        (folder / (ident+".seen")).touch()
+    for ident in list(last_seen):
+        if now-last_seen[ident]>300:
+            del last_seen[ident]
     return {"status":"ok" if results else "no_signal_packets",
             "bands_Hz":[20,60,120,300,4000,20000],"instances":list(results.values())}
+
+@server.tool()
+def send_advice(instance_id: str, message: str) -> str:
+    """Display a short client-authored mix suggestion for a recent meters ID. Empty text clears it. No audio changes."""
+    if not re.fullmatch("[0-9a-f]{32}",instance_id) or instance_id not in last_seen or time.monotonic()-last_seen[instance_id]>300:
+        raise ValueError("Run meters first and use a recent instance ID")
+    if len(message)>400 or len(message.splitlines())>6 or "\x00" in message:
+        raise ValueError("Maximum 400 characters and six lines")
+    with NamedTemporaryFile(dir=folder,mode="w",encoding="utf-8",delete=False) as out:
+        out.write(message.strip())
+    os.replace(out.name,folder/(instance_id+".txt"))
+    return "Note saved locally for this instance"
 
 def output():
     import rtmidi

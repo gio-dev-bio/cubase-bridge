@@ -1,11 +1,11 @@
-# Cubase Bridge + Monitor 0.1.0 | macOS
+# Cubase Bridge + Monitor 0.2.0 | macOS
 
 Prototipo sorgente per Cubase Pro 16. Testare su una copia di progetto. Richiede connessione durante la build, Xcode Command Line Tools e Python 3.12 (3.10–3.11 ammessi). Da Terminale, se necessario, eseguire xcode-select --install e installare Python 3.12 da python.org. Con Homebrew è possibile usare brew install python@3.12.
 
 ## Prima installazione
 1. Chiudere Cubase. Estrarre cubase-bridge in una cartella stabile e scrivibile, per esempio ~/Music/cubase-bridge.
 2. Da Terminale entrare nella cartella con cd ~/Music/cubase-bridge e lanciare bash Installa.command. Lo script crea .venv, esegue i test, scarica JUCE 8.0.6 verificando SHA-256, compila il VST3 Universal, verifica le architetture e applica una firma locale ad hoc. Nessuna notarizzazione. In caso di errore leggere installazione.log. Non richiede sudo. Non spostare la cartella dopo la build.
-3. Avviare Cubase. Inserire Cubase Monitor come ultimo insert su Kick, Bass e Stereo Out. Aprire ogni istanza e scegliere Bus rispettivamente Kick, Bass e Mix. Il selettore assegna solo una etichetta. Il plugin ha un editor standard, le misure sono nel terminale o nel client MCP.
+3. Avviare Cubase. Inserire Cubase Monitor come ultimo insert su Kick, Bass e Stereo Out. Aprire ogni istanza e scegliere Bus rispettivamente Kick, Bass e Mix. Il selettore assegna solo una etichetta. Usare Reference per scegliere una seconda istanza in riproduzione.
 4. Eseguire bash Monitor.command e riprodurre 16 battute. Devono comparire tre ID. Controllare che i livelli cambino e che il bypass non cambi il suono. Fermare con Ctrl+C prima di usare MCP. Se mancano dati, verificare insert attivo, riproduzione, sospensione dei canali silenziosi e porta UDP 48761 libera.
 
 ## Lettura

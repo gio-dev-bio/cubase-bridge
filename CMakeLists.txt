@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(CubaseBridge VERSION 0.1.0 LANGUAGES C CXX)
+project(CubaseBridge VERSION 0.2.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 include(FetchContent)
 FetchContent_Declare(JUCE URL https://codeload.github.com/juce-framework/JUCE/tar.gz/refs/tags/8.0.6

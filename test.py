@@ -1,6 +1,7 @@
 import asyncio, json, os, socket, sys
 from unittest.mock import patch,Mock
-import bridge
+import bridge, tempfile
+from pathlib import Path
 from mcp import ClientSession,StdioServerParameters
 from mcp.client.stdio import stdio_client
 
@@ -14,10 +15,10 @@ with patch.dict(os.environ,CUBASE_BRIDGE_PORT="IAC cubase-bridge"),patch.object(
     bridge.control("stop")
     assert [c.args[0] for c in fake.send_message.call_args_list]==[[191,21,127],[191,21,0]]
 async def test():
-    params=StdioServerParameters(command=sys.executable,args=["bridge.py","mcp"])
+    params=StdioServerParameters(env={"HOME":temp},command=sys.executable,args=["bridge.py","mcp"])
     async with stdio_client(params) as io,ClientSession(*io) as client:
         await client.initialize()
-        assert {t.name for t in (await client.list_tools()).tools}=={"meters","control"}
+        assert {t.name for t in (await client.list_tools()).tools}=={"meters","control","send_advice"}
         with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as sock:
             task=asyncio.create_task(client.call_tool("meters",{"seconds":.6}))
             for i in range(10):
@@ -29,5 +30,11 @@ async def test():
             result=await task
             assert not result.isError and len(result.structuredContent["instances"])==2,result
         assert (await client.call_tool("control",{"action":"record"})).isError
+        path=Path(temp)/"Library/Application Support/CubaseBridge"
+        for key in ["../bad","c"*32,"a"*32]:
+            response=await client.call_tool("send_advice",{"instance_id":key,"message":"Kick test"})
+            assert response.isError==(key!="a"*32)
+        assert (path/("a"*32+".txt")).read_text()=="Kick test"
+        assert not (path/("b"*32+".txt")).exists()
     print("MCP UDP MIDI mock OK")
-asyncio.run(test())
+with tempfile.TemporaryDirectory() as temp: asyncio.run(test())
