@@ -1,11 +1,18 @@
 # Cubase Bridge
 
-[Last packaged version · 0.2.0](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/49816217209)
-**0.3.0 source preview** · Not built or validated in Cubase · macOS · Apple Silicon & Intel
+**0.3.0 · macOS Universal · VST3 · Apple Silicon & Intel**
 
-Compare two tracks in Cubase while the mix plays. **Cubase Monitor** is a VST3 analyzer that shows where a kick and bass share energy and how their phase differs across the low end. **Cubase Bridge** lets an optional AI client read meter values and send a short mix note back to a specific track.
+Check how kick and bass interact, then listen to what changes across the full mix. Both analyzers pass audio through unchanged. Use them independently in Cubase or connect a local MCP client for session reports and track-specific notes.
 
-[Get 0.2.0 · Monitor only](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/49816217209#artifacts) · [Installation](#installation) · [MCP setup](#connect-an-mcp-client) · [Guida in italiano](LEGGIMI.md)
+[Builds and downloads](https://github.com/gio-dev-bio/cubase-bridge/actions/workflows/mac.yml) · [Installation](#installation) · [Kick and bass](#compare-a-kick-and-bass) · [MCP setup](#connect-an-mcp-client) · [Italian guide](LEGGIMI.md)
+
+| Component | Placement | What you can check |
+| --- | --- | --- |
+| **Cubase Monitor** | One insert per selected track or group | Aligned spectra, relative phase and overlap from 20 to 300 Hz |
+| **Cubase Balance** | Last insert on Stereo Out | Ten-band reference comparison, vectorscope, stereo balance, mono loss, LUFS and true peak |
+| **Cubase Bridge** | Optional local Python process | Compare captures, summarize master warnings and send notes to individual instances |
+
+**Start with three inserts.** Add Monitor to Kick and Bass, then Balance to Stereo Out. Play a drop. Compare the two tracks once they align, then check the master in stereo and mono. No Python setup is needed for either plug-in display.
 
 ![Two Cubase Monitor instances compare bass and kick in the DAW. Meter readings travel to a local bridge and an MCP client. A note returns to the selected instance.](docs/signal-flow.svg)
 
@@ -13,9 +20,11 @@ Compare two tracks in Cubase while the mix plays. **Cubase Monitor** is a VST3 a
 
 ## Cubase Balance · master insert
 
-> **Source preview only.** The 0.2.0 package does not contain Balance. Builds now run manually. Match the Python bridge to the plug-in version.
+> **Development build.** In-host validation is pending. Use the bridge from the same package as the plug-ins.
 
 Insert **Cubase Balance** last on Stereo Out. The analyzer passes audio through unchanged. It measures the signal at the insert, so any later gain changes are outside the measurement.
+
+### Read the stereo image
 
 **Vectorscope.** Click **Vectorscope** on Cubase Balance during stereo playback. Click **Tonal balance** to return. Vertical motion shows the common signal. Horizontal motion shows opposite polarity. Left-only and right-only signals follow the corresponding diagonals. The adjacent bar shows L/R correlation when both channels have enough energy. The plot scales to the frame peak, so use the meters to judge level. The scope samples 512 points across each active 8,192-sample frame. It is a sampled visual aid and can miss brief events. Tonal diagnostics continue in both views. The scope points stay in the plug-in.
 
@@ -24,6 +33,8 @@ Insert **Cubase Balance** last on Stereo Out. The analyzer passes audio through 
 Amber marks a difference above 3 dB in channel level or mono loss above 6 dB. Each turns red after three continuous seconds, with channel bias required to stay on the same side. These are listening prompts. Intentional panning can trigger them. Negative correlation is flagged separately, including the 20–120 Hz band. Use `master_check` for a capture summary. Timers may include earlier audio. Update the local bridge alongside the plug-in.
 
 **Resource use.** Scope capture runs on the analysis worker only while the scope view is selected and the stereo signal is active. Both plug-ins skip FFTs on exact silence and use one FFT for mono. Loudness and timing still advance. Monitor retains eight compact frames for aligned comparisons, with 512 power and 512 complex bins per frame. Full-resolution analysis and the bridge packet format are unchanged. Balance skips the comparison history. Worker polling adapts to sample rate. These changes have not been benchmarked in Cubase.
+
+### Compare tonal balance
 
 **File reference.** Click **Load WAV / AIFF**. Use a mono or stereo file at 40–192 kHz, up to 20 minutes long, with at least three seconds of active audio. Keep the editor open while it reads. The file is analyzed locally in the background. Only the ten-band profile is saved in the project. For a drop-to-drop comparison, use an excerpt. The file reader averages all active windows in the file.
 
@@ -57,14 +68,14 @@ Only the tracks you want to inspect need an insert. The first three views work w
 
 ## Installation
 
-### VST3 plug-in
+### VST3 plug-ins
 
-1. Open the [v0.2.0 build](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/49816217209) and download **Cubase-Bridge-Universal** under **Artifacts**. This artifact contains Monitor only. A future 0.3.0 package will contain both inserts.
-2. Extract the archive. From the extracted folder, run `shasum -a 256 -c SHA256SUMS` before unpacking the inner ZIP.
-3. Quit Cubase and install `Cubase-Bridge-Universal.pkg`. It installs **Cubase Monitor.vst3** in `/Library/Audio/Plug-Ins/VST3` for all users. Check for duplicate copies in your user plug-in folder.
-4. Reopen Cubase and search for **Cubase Monitor** in the insert menu.
+1. Open [macOS Universal builds](https://github.com/gio-dev-bio/cubase-bridge/actions/workflows/mac.yml). Select a successful 0.3.0 run and download **Cubase-Bridge-Universal** under **Artifacts**. The earlier 0.2.0 package contains only Monitor.
+2. Extract the archive. Run `shasum -a 256 -c SHA256SUMS` in the extracted folder. Check both files report `OK`.
+3. Quit Cubase and install `Cubase-Bridge-Universal.pkg`. It places **Cubase Monitor.vst3** and **Cubase Balance.vst3** in `/Library/Audio/Plug-Ins/VST3`. Check for duplicate copies in your user plug-in folder.
+4. Reopen Cubase. Search for each plug-in in the insert menu. Play a short passage and compare with bypass engaged.
 
-> **Development build** — The plug-in has an ad hoc signature. The installer is unsigned and has no Apple notarization. macOS may block installation. Test on a copy of your session.
+> **Development build** — Both plug-ins have ad hoc signatures. The installer is unsigned and has no Apple notarization. macOS may block installation. Test on a copy of your session.
 
 ### Optional local bridge
 
@@ -102,13 +113,13 @@ With playback running, try this request in your client:
 | `send_advice` | Uses the full instance ID returned by `meters` within the last five minutes. Accepts up to 400 characters and six lines. Send an empty message to clear the note. |
 | `control` | Sends an optional MIDI pulse for play, stop, cycle, mute or solo. Disabled by default. |
 
-### Additional tools in the 0.3.0 sources
+### Session analysis and optional controls
 
 The listener remains active after the first capture. It holds up to 256 frames per ID for up to 64 IDs. Use one client at a time. The AI model runs through your client, which must call these tools to interpret results or send advice. No API credentials or continuous cloud requests are required by the plug-ins.
 
 | Tool | Use |
 | --- | --- |
-| `master_check` | Review a Master ID over up to five seconds. Rank persistent deviations first, report held true peak and count frames with negative stereo or sub correlation. The duration may include time before the capture. |
+| `master_check` | Review a Master ID over up to five seconds. Rank persistent deviations first, report Side energy, channel bias, mono loss and held true peak, and count frames with negative stereo or sub correlation. The duration may include time before the capture. |
 | `spectrum` | Read a recent FFT magnitude range up to 20 kHz or Nyquist. Magnitudes use 0.5 dB steps. The separate mono phase array starts at bin 0 and covers bins 0–255. Multiply bin index by sample rate / 8192 for Hz. |
 | `mix_review` | Compare 2–12 IDs in one project. Returns the strongest common bin for each pair, the median shared peak and phase when available. Matches require the same project sample and rate, received within 500 ms. Very short loops can repeat positions. |
 | `trend` | Inspect up to 15 seconds of recent levels, attack and correlation. |
@@ -162,9 +173,9 @@ The status line reports whether the bridge received measurements in the last ten
 
 ## Build from source
 
-On macOS with Xcode Command Line Tools and Python 3.12, run `bash Installa.command` from the repository root. The script runs the tests, downloads JUCE 8.0.6 with a pinned SHA-256 checksum, downloads libebur128 1.2.6, builds both plug-ins for both architectures and installs the plug-in in `~/Library/Audio/Plug-Ins/VST3` unless a copy already exists there.
+On macOS with Xcode Command Line Tools and Python 3.12, run `bash Installa.command` from the repository root. The script runs the tests, downloads JUCE 8.0.6 with a pinned SHA-256 checksum, downloads libebur128 1.2.6, builds both plug-ins for both architectures and installs both plug-ins in `~/Library/Audio/Plug-Ins/VST3` unless a copy already exists there.
 
-[Audio processor](Monitor.cpp) · [Comparison math](Compare.h) · [Editor](Panel.h) · [MCP server](bridge.py) · [Build workflow](.github/workflows/mac.yml)
+[Audio processor](Monitor.cpp) · [Comparison math](Compare.h) · [Channel editor](Panel.h) · [Master editor](BalancePanel.h) · [MCP server](bridge.py) · [Build workflow](.github/workflows/mac.yml)
 
 CI checks synthetic DSP signals, MCP communication and simulated MIDI output. It does not test a live Cubase session.
 
