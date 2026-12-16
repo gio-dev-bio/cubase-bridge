@@ -9,7 +9,13 @@ inline std::shared_mutex loudnessLock;
 using Profile = std::array<double, 10>;
 constexpr int edges[] = {20,   40,   80,   160,   320,  640,
                          1250, 2500, 5000, 10000, 20000};
+inline int bandIndex(double hz) {
+  if (hz < edges[0] || hz >= edges[10])
+    return -1;
+  return int(std::upper_bound(edges, edges + 11, hz) - edges) - 1;
+}
 struct Reading {
+  Profile deviationSeconds{};
   Profile tone{}, target{};
   double progress = 0, m = -120, s = -120, i = -120, tp = -120, crest = 0,
          onset = 0, pitch = 0, subCorr = 0;
@@ -53,7 +59,8 @@ struct Analysis {
   long long next = -1;
   unsigned seq = 0, gaps = 0;
   double elapsed = 0, prev = -120;
-  Profile avg{};
+  Profile avg{}, duration{}, lastTarget{};
+  double lastTolerance = -1;
   double smooth = 0;
   std::array<float, 2 * Frame::N> samples{};
   ~Analysis() {
@@ -78,6 +85,7 @@ struct Analysis {
                                EBUR128_MODE_TRUE_PEAK | EBUR128_MODE_HISTOGRAM);
       elapsed = 0;
       avg = {};
+      duration = {};
       smooth = 0;
       prev = -120;
     }
@@ -123,9 +131,7 @@ struct Analysis {
       double hz = k * f.rate / N;
       if (hz < 20 || hz >= 20000)
         continue;
-      int band = 0;
-      while (band < 9 && hz >= edges[band + 1])
-        ++band;
+      int band = bandIndex(hz);
       double p = snap.power[k];
       power[band] += p;
       total += p;
@@ -153,5 +159,20 @@ struct Analysis {
     target.update(r, dt, active);
     for (int j = 0; j < 10; j++)
       r.tone[j] = db(std::sqrt(avg[j] / std::max(smooth, 1e-20)));
+    double tolerance = target.tolerance.load();
+    if (r.target != lastTarget || tolerance != lastTolerance)
+      duration = {};
+    lastTolerance = tolerance;
+    lastTarget = r.target;
+    for (int j = 0; j < 10; ++j) {
+      double delta = r.tone[j] - r.target[j];
+      if (!active || !r.learned || r.learning || r.target[j] <= -60 ||
+          std::abs(delta) <= tolerance)
+        duration[j] = 0;
+      else
+        duration[j] = std::copysign(
+            (duration[j] * delta > 0 ? std::abs(duration[j]) : 0) + dt, delta);
+      r.deviationSeconds[j] = std::abs(duration[j]);
+    }
   }
 };

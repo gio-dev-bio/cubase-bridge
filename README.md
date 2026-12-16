@@ -17,10 +17,16 @@ Compare two tracks in Cubase while the mix plays. **Cubase Monitor** is a VST3 a
 
 Insert **Cubase Balance** last on Stereo Out. The analyzer passes audio through unchanged. It measures the signal at the insert, so any later gain changes are outside the measurement.
 
+**File reference.** Click **Load WAV / AIFF**. Use a mono or stereo file at 40–192 kHz, up to 20 minutes long, with at least three seconds of active audio. Keep the editor open while it reads. The file is analyzed locally in the background. Only the ten-band profile is saved in the project. For a drop-to-drop comparison, use an excerpt. The file reader averages all active windows in the file.
+
+**Live reference.** Alternatively:
+
 1. Play a comparable section of a reference through this insert **alone**. Avoid processing an already mastered reference through your mix bus chain. Click **Learn reference** and feed 10 seconds of active audio.
 2. Switch back to your mix, click **Reset meters** and play the corresponding section. The reference stays in the plug-in state. Save the project to keep it. There is no built-in genre target.
 3. Read the ten bars as **relative energy**. Each frame is normalized by total power between 20 Hz and 20 kHz. The display smooths the proportions over approximately three seconds. The amber range is centered on the learned profile. Tolerance defaults to ±3 dB and can be set from 1 to 9 dB. Bands below the reference floor (−60 dB) are excluded from alerts.
 4. Check the largest deviation by ear. A changing arrangement can move several bars at once. The display also flags negative stereo or 20–120 Hz correlation, held peaks at or above 0 dBTP and missing frames. It does not apply EQ, gain or limiting.
+
+**Show delta** centers the chart on the reference. Positive values indicate more relative energy in your mix. The scale spans ±12 dB and the readouts retain larger values. Amber means outside tolerance. Red means a smoothed band has remained outside tolerance in one direction for at least three seconds. Silence, transport jumps, dropped frames, reference changes and tolerance changes interrupt the count. These are listening cues, not automatic corrections.
 
 **Metering.** Momentary, short-term and integrated loudness plus held true peak use [libebur128 1.2.6](docs/libebur128-LICENSE.txt). A timeline jump, loop restart, dropped window or manual reset restarts accumulation. Use a continuous playback pass for integrated readings. Complete 8,192-sample windows only are analyzed. This preview can miss boundary peaks and has not been validated as a delivery meter. Crest is sample peak minus RMS. Attack rise is the largest eligible increase between 128-sample RMS blocks.
 
@@ -94,6 +100,7 @@ The listener remains active after the first capture. It holds up to 256 frames p
 
 | Tool | Use |
 | --- | --- |
+| `master_check` | Review a Master ID over up to five seconds. Rank persistent deviations first, report held true peak and count frames with negative stereo or sub correlation. The duration may include time before the capture. |
 | `spectrum` | Read a recent FFT magnitude range up to 20 kHz or Nyquist. Magnitudes use 0.5 dB steps. The separate mono phase array starts at bin 0 and covers bins 0–255. Multiply bin index by sample rate / 8192 for Hz. |
 | `mix_review` | Compare 2–12 IDs in one project. Returns the strongest common bin for each pair, the median shared peak and phase when available. Matches require the same project sample and rate, received within 500 ms. Very short loops can repeat positions. |
 | `trend` | Inspect up to 15 seconds of recent levels, attack and correlation. |

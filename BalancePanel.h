@@ -1,3 +1,4 @@
+#include "Reference.h"
 using namespace juce;
 class BalancePanel final : public AudioProcessorEditor, private Timer {
   Monitor &owner;
@@ -6,11 +7,52 @@ class BalancePanel final : public AudioProcessorEditor, private Timer {
   bool live = false;
   TextButton learn{"Learn reference"}, reset{"Reset meters"};
   Slider tolerance;
+  TextButton loadFile{"Load WAV / AIFF"}, deltaView{"Show delta"};
+  std::unique_ptr<FileChooser> chooser;
+  std::unique_ptr<ReferenceReader> reader;
+  String importStatus;
+  bool pending = false;
+  void choose() {
+    if (pending || r.learning)
+      return;
+    chooser = std::make_unique<FileChooser>("Choose reference audio", File{},
+                                            "*.wav;*.wave;*.aif;*.aiff");
+    auto safe = Component::SafePointer<BalancePanel>(this);
+    chooser->launchAsync(
+        FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles,
+        [safe](const FileChooser &fc) {
+          if (safe == nullptr || !fc.getResult().existsAsFile() ||
+              safe->r.learning || safe->pending)
+            return;
+          safe->reader = std::make_unique<ReferenceReader>();
+          safe->reader->source = fc.getResult();
+          safe->pending = safe->reader->startThread();
+          if (!safe->pending)
+            safe->importStatus = "Unable to start reference analysis.";
+        });
+  }
   const Colour mint{0xff65eac6}, gold{0xffffbb64}, red{0xffff887e},
       white{0xffedf4f8}, dim{0xffa4b4bf}, grid{0xff33404a};
   String advice;
   int tick = 0;
   void timerCallback() override {
+    if (pending && reader->done.load()) {
+      pending = false;
+      importStatus = reader->error;
+      if (importStatus.isEmpty()) {
+        {
+          std::lock_guard<std::mutex> l(owner.target.mutex);
+          owner.target.saved = reader->result;
+          owner.target.learned = true;
+          owner.target.learning = false;
+        }
+        importStatus = "File profile loaded. Audio stays local.";
+        owner.updateHostDisplay(
+            AudioProcessor::ChangeDetails().withNonParameterStateChanged(true));
+      }
+      reader.reset();
+    }
+    bool wasLearning = r.learning;
     {
       std::lock_guard<std::mutex> l(guard);
       r = owner.reading;
@@ -25,6 +67,17 @@ class BalancePanel final : public AudioProcessorEditor, private Timer {
       r.target = owner.target.saved;
       r.progress = owner.target.seconds / 10;
     }
+    if (wasLearning && !r.learning && r.learned)
+      owner.updateHostDisplay(
+          AudioProcessor::ChangeDetails().withNonParameterStateChanged(true));
+    learn.setEnabled(!pending);
+    loadFile.setEnabled(!pending && !r.learning);
+    loadFile.setButtonText(pending ? "Reading " +
+                                         String(reader->progress.load()) + "%"
+                                   : "Load WAV / AIFF");
+    deltaView.setEnabled(r.learned);
+    if (!tolerance.isMouseButtonDown())
+      tolerance.setValue(owner.target.tolerance.load(), dontSendNotification);
     learn.setButtonText(r.learning
                             ? "Cancel  " + String(int(100 * r.progress)) + "%"
                         : r.learned ? "Replace reference"
@@ -41,9 +94,21 @@ class BalancePanel final : public AudioProcessorEditor, private Timer {
 public:
   explicit BalancePanel(Monitor &m) : AudioProcessorEditor(m), owner(m) {
     setSize(880, 650);
+    addAndMakeVisible(loadFile);
+    loadFile.setBounds(398, 20, 154, 34);
+    loadFile.onClick = [this] { choose(); };
+    addAndMakeVisible(deltaView);
+    deltaView.setBounds(403, 78, 132, 28);
+    deltaView.setClickingTogglesState(true);
+    deltaView.onClick = [this] {
+      deltaView.setButtonText(deltaView.getToggleState() ? "Show energy"
+                                                         : "Show delta");
+      repaint();
+    };
     addAndMakeVisible(learn);
     learn.setBounds(560, 20, 164, 34);
     learn.onClick = [this] {
+      importStatus.clear();
       owner.target.capture(!r.learning);
       timerCallback();
     };
@@ -60,6 +125,8 @@ public:
     tolerance.setBounds(655, 79, 205, 28);
     tolerance.onValueChange = [this] {
       owner.target.tolerance = float(tolerance.getValue());
+      owner.updateHostDisplay(
+          AudioProcessor::ChangeDetails().withNonParameterStateChanged(true));
     };
     timerCallback();
     startTimerHz(8);
@@ -73,14 +140,20 @@ public:
     };
     g.fillAll(Colour(0xff10161c));
     label("Cubase Balance", 22, 17, 260, 28, white);
-    label(live ? "MASTER   /   LIVE" : "MASTER   /   IDLE", 291, 24, 200, 15,
+    label(live ? "MASTER  /  LIVE" : "MASTER  /  IDLE", 255, 24, 140, 15,
           live ? mint : dim);
-    label("Relative energy   /   3 s smoothing", 24, 81, 331, 17, white);
-    label(r.learned ? "Reference range" : "No reference", 362, 81, 160, 16,
+    bool deltaMode = r.learned && deltaView.getToggleState();
+    label(deltaMode ? "Delta vs reference" : "Relative energy   /   3 s", 24,
+          81, 220, 17, white);
+    label(r.learned ? "Reference range" : "No reference", 246, 81, 150, 16,
           gold);
     label("Tolerance", 565, 81, 90, 16, dim);
-    auto y = [](double v) { return 128 + int(std::clamp(-v, 0., 60.) * 3.4); };
-    for (int j = 0; j <= 60; j += 12) {
+    auto y = [deltaMode](double v) {
+      return deltaMode ? 230 - int(std::clamp(v, -12., 12.) * 8.5)
+                       : 128 + int(std::clamp(-v, 0., 60.) * 3.4);
+    };
+    for (int j = deltaMode ? -12 : 0; j <= (deltaMode ? 12 : 60);
+         j += deltaMode ? 6 : 12) {
       g.setColour(grid);
       g.drawHorizontalLine(y(-j), 63, 856);
       label(String(-j), 20, y(-j) - 11, 40, 14, dim);
@@ -94,24 +167,28 @@ public:
       int x = 65 + 78 * j;
       double delta = r.tone[j] - r.target[j];
       if (r.learned && r.target[j] > -60) {
-        int a = y(r.target[j] + tol), b = y(r.target[j] - tol);
+        double center = deltaMode ? 0 : r.target[j];
+        int a = y(center + tol), b = y(center - tol);
         g.setColour(gold.withAlpha(.22f));
         g.fillRect(x, a, 76, b - a);
         g.setColour(gold);
-        g.drawHorizontalLine(y(r.target[j]), x, x + 76);
+        g.drawHorizontalLine(y(center), x, x + 76);
         if (std::abs(delta) > tol && std::abs(delta) > std::abs(worst)) {
           worst = delta;
           index = j;
         }
       }
-      if (active) {
-        auto col = r.learned && r.target[j] > -60 && std::abs(delta) > tol
-                       ? gold
-                       : mint;
-        g.setColour(col.withAlpha(.66f));
-        g.fillRoundedRectangle(float(x + 19), float(y(r.tone[j])), 38.f,
-                               float(333 - y(r.tone[j])), 4.f);
-        label(String(r.tone[j], 1), x + 14, 364, 63, 15, col);
+      if (active && (!deltaMode || r.target[j] > -60)) {
+        bool outside = r.learned && r.target[j] > -60 && std::abs(delta) > tol;
+        auto col = outside ? (r.deviationSeconds[j] >= 3 ? red : gold) : mint;
+        double value = deltaMode ? delta : r.tone[j];
+        int base = deltaMode ? y(0) : 333, end = y(value);
+        g.setColour(col.withAlpha(.75f));
+        g.fillRoundedRectangle(float(x + 19), float(std::min(base, end)), 38.f,
+                               float(std::max(2, std::abs(base - end))), 3.f);
+        label((deltaMode && value > 0 ? String("+") : String()) +
+                  String(value, 1),
+              x + 11, 364, 67, 15, col);
       }
       label(hz[j], x - 9, 340, 50, 13, dim);
     }
@@ -128,6 +205,8 @@ public:
             23 + 141 * j, 425, 135, 25, j == 3 && r.tp >= 0 ? red : white);
     }
     StringArray notices;
+    if (!importStatus.isEmpty())
+      notices.add(importStatus);
     if (r.gaps)
       notices.add("Dropped frames: " + String(int(r.gaps)) +
                   ". Reset and replay.");
@@ -140,11 +219,11 @@ public:
     if (r.learning)
       notices.add("Learning from 10 s of active audio.");
     else if (!r.learned)
-      notices.add(
-          "Play a reference through this insert and click Learn reference.");
+      notices.add("Load a WAV / AIFF file or learn from playback.");
     else if (active && index >= 0)
       notices.add(hz[index] + "-" + hz[index + 1] + " Hz: " + String(worst, 1) +
-                  " dB vs reference.");
+                  " dB vs reference. " + String(r.deviationSeconds[index], 1) +
+                  " s outside tolerance.");
     else if (active)
       notices.add("Measured bands inside tolerance.");
     else

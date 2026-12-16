@@ -3,6 +3,8 @@
 #include <cmath>
 
 int main() {
+  assert(bandIndex(20) == 0 && bandIndex(40) == 1 && bandIndex(19999) == 9 &&
+         bandIndex(20000) == -1);
   Analysis analyzer;
   Target target;
   Frame frame;
@@ -26,6 +28,16 @@ int main() {
     ++frame.seq;
   }
   assert(target.learned && std::abs(target.saved[1]) < 0.01);
+  spectrum.power[10] = 0;
+  spectrum.power[30] = 1;
+  for (int n = 0; n < 40; ++n) {
+    Reading r;
+    analyzer.process(frame, spectrum, r, target);
+    if (n == 39)
+      assert(r.deviationSeconds[1] >= 3);
+    frame.start += Frame::N;
+    ++frame.seq;
+  }
   frame.seq++;
   Reading dropped;
   analyzer.process(frame, spectrum, dropped, target);

@@ -27,7 +27,7 @@ def valid(p):
     if (
         not isinstance(p, dict)
         or not keys <= p.keys()
-        or p.keys() - keys - metrics - {"fft", "tone", "target", "start"}
+        or p.keys() - keys - metrics - {"fft", "tone", "target", "start", "outside_s"}
     ):
         return False
     if (
@@ -36,13 +36,15 @@ def valid(p):
         or p["bus"] not in buses
     ):
         return False
-    for name, n in (("bands", 5), ("tone", 10), ("target", 10)):
+    for name, n in (("bands", 5), ("tone", 10), ("target", 10), ("outside_s", 10)):
         if name in p and (
             not isinstance(p[name], list)
             or len(p[name]) != n
             or not all(map(number, p[name]))
         ):
             return False
+    if any(v < 0 for v in p.get("outside_s", [])):
+        return False
     if not all(
         number(p[k]) for k in (metrics | {"rate", "peak", "rms", "corr"}) & p.keys()
     ):
@@ -295,3 +297,57 @@ def estimate_key(q):
             score = sum(chroma[(root + k) % 12] * w[k] for k in range(12)) / sum(chroma)
             results.append({"key": name + " " + scale, "score": round(score, 3)})
     return sorted(results, key=lambda x: x["score"], reverse=True)[:3]
+
+
+def master_report(rows, instance_id):
+    """Report observed flags across a capture; do not infer causes."""
+    frames = [p for _, p in rows.get(instance_id, []) if p["bus"] == "Master"]
+    if not frames:
+        return {"status": "no_master_data"}
+    last = frames[-1]
+    result = {
+        "status": "ok",
+        "frames": len(frames),
+        "profile": "target" in last,
+        "max_held_dbtp": max(p.get("true_peak", -120) for p in frames),
+        "negative_sub_frames": sum(p.get("sub_corr", 1) < 0 for p in frames),
+        "negative_stereo_frames": sum(p["corr"] < 0 for p in frames if p["rms"] > -60),
+        "gaps": max(p.get("gaps", 0) for p in frames),
+        "bands": [],
+    }
+    if not result["profile"]:
+        return result
+    tol = last.get("tolerance", 3)
+    usable = [
+        p
+        for p in frames
+        if p.get("target") == last["target"]
+        and p.get("tolerance", 3) == tol
+        and "tone" in p
+        and p["rms"] > -60
+    ]
+    for j, (lo, hi) in enumerate(zip(edges, edges[1:])):
+        if last["target"][j] <= -60 or not usable:
+            continue
+        deltas = [p["tone"][j] - p["target"][j] for p in usable]
+        longest = max((p.get("outside_s", [0] * 10)[j] for p in usable), default=0)
+        if max(map(abs, deltas)) <= tol:
+            continue
+        result["bands"].append(
+            {
+                "range_hz": [lo, hi],
+                "median_delta_db": round(median(deltas), 2),
+                "largest_delta_db": round(max(deltas, key=abs), 2),
+                "longest_observed_s": round(longest, 2),
+                "persistent": longest >= 3,
+            }
+        )
+    result["bands"].sort(
+        key=lambda row: (
+            row["persistent"],
+            row["longest_observed_s"],
+            abs(row["largest_delta_db"]),
+        ),
+        reverse=True,
+    )
+    return result

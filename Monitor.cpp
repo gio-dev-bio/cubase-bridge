@@ -192,6 +192,10 @@ public:
         for (auto x : data.target)
           reference.add(x);
         obj->setProperty("target", juce::var(reference));
+        juce::Array<juce::var> durations;
+        for (auto seconds : data.deviationSeconds)
+          durations.add(seconds);
+        obj->setProperty("outside_s", juce::var(durations));
         obj->setProperty("tolerance", double(target.tolerance.load()));
       }
       std::array<unsigned char, N / 2 + 256> raw{};

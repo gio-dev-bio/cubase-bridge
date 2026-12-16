@@ -25,7 +25,7 @@ juce_add_plugin(Balance COMPANY_NAME gio-dev-bio BUNDLE_ID io.github.gio-dev-bio
  PLUGIN_MANUFACTURER_CODE Gdbi PLUGIN_CODE CbB1 FORMATS VST3 PRODUCT_NAME "Cubase Balance")
 target_sources(Balance PRIVATE Monitor.cpp)
 target_compile_definitions(Balance PRIVATE CB_MASTER=1 PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
-target_link_libraries(Balance PRIVATE lufs juce::juce_audio_processors juce::juce_dsp)
+target_link_libraries(Balance PRIVATE juce::juce_audio_formats lufs juce::juce_audio_processors juce::juce_dsp)
 
 add_executable(AnalysisChecks EXCLUDE_FROM_ALL analysis_test.cpp)
 target_link_libraries(AnalysisChecks PRIVATE lufs)

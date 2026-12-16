@@ -233,6 +233,12 @@ def key_candidates(instance_id: str) -> dict[str, object]:
     return {"candidates": engine.estimate_key(q), "frames": len(q)}
 
 
+@server.tool()
+def master_check(instance_id: str, seconds: float = 5) -> dict[str, object]:
+    """Capture a Master insert for 0.3–5 s. Return held peak, negative correlation counts and ranked tonal deviations. Duration includes time before this capture. No audio changes."""
+    return engine.master_report(engine.capture(seconds), instance_id)
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "watch"
     if cmd == "mcp":
