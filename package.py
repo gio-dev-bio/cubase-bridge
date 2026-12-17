@@ -8,8 +8,8 @@ name = "cubase-bridge"
 plugin = {
     "$schema": schema + "plugin.schema.json",
     "name": name,
-    "version": "1.1.0",
-    "description": "Cubase Bridge per macOS. Analisi dei bus e Auto Mix reversibile tramite il Manager locale.",
+    "version": "1.2.0",
+    "description": "Cubase Bridge per macOS. Analisi dei bus, Auto Mix e controllo VST3 tramite il Manager locale.",
 }
 mcp = {
     "$schema": schema + "mcp.schema.json",

@@ -33,6 +33,8 @@ def worker():
     import automix, asyncio
 
     os.environ["CB_MANAGED"] = "1"
+    import rack_tools
+    rack_tools.register(bridge.server)
     automix.register(bridge.server)
     engine.start()
     sock = socket.socket()
@@ -101,6 +103,7 @@ def worker():
     async def status(request):
         return JSONResponse(
             dict(
+                racks=rack_tools.discover(),
                 calls=list(calls),
                 client=clients[0] if clients else "",
                 count=len(automix.current()),
@@ -269,7 +272,7 @@ def smoke():
                 break
             except Exception:
                 time.sleep(0.2)
-        assert test_server() == 15
+        assert test_server() == 20
     finally:
         stop(p)
 
@@ -345,7 +348,7 @@ def install(path):
 class Manager(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Cubase Bridge 0.4")
+        self.setWindowTitle("Cubase Bridge 0.5")
         self.setMaximumWidth(760)
         self.setWindowIcon(icon())
         self.setMinimumWidth(685)
@@ -422,6 +425,8 @@ class Manager(QWidget):
         self.power.setObjectName("main")
         self.restart = button(actions, "Riavvia", lambda: self.shutdown(True))
         self.test = button(actions, "Verifica connessione", self.verify)
+        self.racks=[]
+        self.rackButton=button(actions,'Rack VST3',self.show_racks)
         actions.addStretch()
         self.diag = label(server, "Controllo VST3…", 13)
         self.diag.setWordWrap(True)
@@ -504,7 +509,7 @@ class Manager(QWidget):
             "Aggiornamenti",
             lambda: QDesktopServices.openUrl(
                 QUrl(
-                    "https://github.com/gio-dev-bio/cubase-bridge/actions/workflows/mix.yml"
+                    "https://github.com/gio-dev-bio/cubase-bridge/actions/workflows/suite.yml"
                 )
             ),
         )
@@ -524,6 +529,35 @@ class Manager(QWidget):
         self.setstate("Server fermo", "#99a6ba")
         if self.auto.isChecked():
             self.start()
+
+    def show_racks(self):
+        from PySide6.QtWidgets import QDialog, QTextEdit
+        d=QDialog(self)
+        d.setWindowTitle("Rack VST3")
+        d.resize(630,400)
+        box=QVBoxLayout(d)
+        heading=QLabel("Cubase Rack   /   Catene attive")
+        heading.setStyleSheet("font-weight:600;font-size:19px")
+        box.addWidget(heading)
+        area=QTextEdit()
+        area.setReadOnly(True)
+        box.addWidget(area)
+        def update():
+            lines=[]
+            for rack in self.racks:
+                title=(rack.get('label') or 'Senza nome')+'   ·   '+rack['rack'][:6]
+                edit=rack.get('armed') and self.mode.currentText()=='Control'
+                lines.append(title+'   /   '+('Scrittura abilitata' if edit else 'Sola lettura'))
+                for slot in rack['slots']:
+                    state=slot.get('error') or ('Bypass' if slot.get('bypass') else ('Attivo' if slot.get('ready') else 'In attesa'))
+                    lines.append('  '+str(slot.get('slot'))+'    '+(slot.get('name') or 'Vuoto')+'    ·    '+state+'    ·    '+str(slot.get('latency',0))+' campioni')
+                lines.append('')
+            content='\n'.join(lines) or 'Inserisci Cubase Rack su una traccia in Cubase.\nScegli Carica catena oppure aggiungi un VST3 per slot.'
+            if area.toPlainText()!=content:area.setPlainText(content)
+        foot=QLabel('Le modifiche richiedono Control e il pulsante Controllo AI nel rack.')
+        box.addWidget(foot)
+        timer=QTimer(d);timer.timeout.connect(update);timer.start(1000)
+        update();d.exec();timer.stop();d.deleteLater()
 
     def show_ms(self):
         from PySide6.QtWidgets import QDialog, QGridLayout, QProgressBar
@@ -693,7 +727,7 @@ class Manager(QWidget):
             and QMessageBox.question(
                 self,
                 "Abilita modifiche",
-                "Auto Mix può modificare i Monitor attivi. Usa una copia del progetto e un solo bus per ruolo. Se selezioni una porta MIDI, il client potrà anche inviare comandi senza conferma del canale. Continuare?",
+                "Il client può modificare i Monitor e gli effetti nei rack con Controllo AI attivo. Usa una copia del progetto e un solo bus per ruolo. Se selezioni una porta MIDI, il client potrà anche inviare comandi senza conferma del canale. Continuare?",
             )
             != QMessageBox.Yes
         ):
@@ -786,6 +820,8 @@ class Manager(QWidget):
         self.spatial.setEnabled(enabled)
         self.apply.setEnabled(enabled and self.mode.currentText() == "Control")
         self.undo.setEnabled(self.apply.isEnabled())
+        self.rackButton.setEnabled(enabled)
+        if not self.ready:self.racks=[]
         self.test.setEnabled(self.ready and not self.job)
         self.restart.setEnabled(bool(self.p) and not self.job)
         self.power.setEnabled(not self.job)
@@ -905,7 +941,7 @@ class Manager(QWidget):
             ]
             found = [
                 name
-                for name in ("Monitor", "Balance")
+                for name in ("Monitor", "Balance", "Rack")
                 if any((d / ("Cubase " + name + ".vst3")).exists() for d in vst)
             ]
             daw = "Cubase non rilevato"
@@ -933,6 +969,8 @@ class Manager(QWidget):
             except Exception:
                 pass
             self.machine = daw + "  ·  VST3 " + (", ".join(found) or "assenti") + cpu
+        self.racks=data.get("racks",[])
+        self.rackButton.setText("Rack VST3  ·  "+str(len(self.racks)))
         self.diag.setText(self.machine + "  ·  Istanze recenti " + str(data["count"]))
         if data["calls"]:
             self.client.setText(

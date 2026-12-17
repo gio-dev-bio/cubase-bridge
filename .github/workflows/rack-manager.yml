@@ -1,0 +1,61 @@
+name: Rack Manager macOS
+on:
+  push:
+    branches: [vst3-rack-v1]
+    paths: [rack_tools.py,manager.py,check_rack.py,package.py,.github/workflows/rack-manager.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            chip: AppleSilicon
+          - os: macos-15-intel
+            chip: Intel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Package desktop app
+        run: |
+          python -m pip install 'pyinstaller==6.16.0' 'mcp==1.29.0' 'PySide6-Essentials==6.8.3' pillow 'python-rtmidi==1.5.8'
+          python check_mix.py
+          python check_rack.py
+          python - <<'PY'
+          from PIL import Image,ImageDraw
+          im=Image.new('RGBA',(1024,1024))
+          d=ImageDraw.Draw(im)
+          d.rounded_rectangle((76,76,948,948),205,fill='#65e3c2')
+          for i,h in enumerate([8,24,39,19,7]):
+              x=232+140*i
+              for y in (512-h*7,512+h*7):
+                  d.ellipse((x-35,y-35,x+35,y+35),fill='#11242a')
+              d.line((x,512-h*7,x,512+h*7),fill='#11242a',width=70)
+          im.save('App.icns')
+          PY
+          python -m PyInstaller --windowed --collect-all rtmidi --onedir --name 'Cubase Bridge' --icon App.icns --osx-bundle-identifier it.bayaka.cubasebridge.manager --copy-metadata mcp --collect-submodules uvicorn --collect-submodules mcp.server --exclude-module mcp.cli --hidden-import anyio._backends._asyncio --exclude-module tkinter manager.py
+      - name: Test bundled server and graphical client
+        run: |
+          BIN="dist/Cubase Bridge.app/Contents/MacOS/Cubase Bridge"
+          file "$BIN"
+          codesign --verify --deep --strict "dist/Cubase Bridge.app"
+          "$BIN" --smoke || { cat ~/.cubase-manager/server.log; exit 1; }
+          "$BIN" --ui-test || { cat ~/.cubase-manager/server.log; exit 1; }
+          test -s Preview.png
+          tar -cf manager.tar -C dist 'Cubase Bridge.app'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Manager-${{ matrix.chip }}
+          path: |
+            manager.tar
+            Preview.png
+          if-no-files-found: error
