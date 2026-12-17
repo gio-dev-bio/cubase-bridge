@@ -1,0 +1,62 @@
+name: Bridge Manager macOS
+on:
+  push:
+    branches: [desktop-manager-v1]
+    paths: [manager.py, .github/workflows/manager.yml]
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            chip: AppleSilicon
+          - os: macos-15-intel
+            chip: Intel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Package desktop app
+        run: |
+          python -m pip install 'pyinstaller==6.16.0' 'mcp==1.29.0' 'PySide6-Essentials==6.8.3' pillow
+          python - <<'PY'
+          from PIL import Image,ImageDraw
+          im=Image.new('RGBA',(1024,1024))
+          d=ImageDraw.Draw(im)
+          d.rounded_rectangle((76,76,948,948),205,fill='#65e3c2')
+          for i,h in enumerate([8,24,39,19,7]):
+              x=232+140*i
+              for y in (512-h*7,512+h*7):
+                  d.ellipse((x-35,y-35,x+35,y+35),fill='#11242a')
+              d.line((x,512-h*7,x,512+h*7),fill='#11242a',width=70)
+          im.save('App.icns')
+          PY
+          python -m PyInstaller --windowed --onedir --name 'Cubase Bridge' --icon App.icns --osx-bundle-identifier it.bayaka.cubasebridge.manager --copy-metadata mcp --collect-submodules uvicorn --collect-submodules mcp --exclude-module tkinter manager.py
+      - name: Test bundled server and graphical client
+        run: |
+          BIN="dist/Cubase Bridge.app/Contents/MacOS/Cubase Bridge"
+          file "$BIN"
+          codesign --verify --deep --strict "dist/Cubase Bridge.app"
+          "$BIN" --smoke || { cat ~/.cubase-manager/server.log; exit 1; }
+          "$BIN" --ui-test || { cat ~/.cubase-manager/server.log; exit 1; }
+          test -s Preview.png
+          mkdir image
+          mv 'dist/Cubase Bridge.app' image/
+          ln -s /Applications image/Applications
+          hdiutil create -volname 'Cubase Bridge' -srcfolder image -format UDZO 'Cubase-Bridge-${{ matrix.chip }}.dmg'
+          hdiutil verify 'Cubase-Bridge-${{ matrix.chip }}.dmg'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cubase-Bridge-${{ matrix.chip }}
+          path: |
+            *.dmg
+            Preview.png
+          compression-level: 0
