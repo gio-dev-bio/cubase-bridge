@@ -1,0 +1,40 @@
+name: Cubase Rack universal
+on:
+  push:
+    branches: [vst3-rack-v1]
+    paths: [Rack.cpp, Fixture.cpp, RackCheck.cpp, CMakeLists.txt, .github/workflows/rack.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build universal host and synthetic test effect
+        run: |
+          cmake -S . -B build -DCB_TEST_RACK=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+          cmake --build build --config Release --target Rack_VST3 Probe_VST3 RackCheck --parallel 3
+      - name: Test VST3 loading, audio, recall and sidechain
+        run: |
+          host="build/Rack_artefacts/Release/VST3/Cubase Rack.vst3"
+          probe="build/Probe_artefacts/Release/VST3/CB Probe.vst3"
+          lipo "$host/Contents/MacOS/Cubase Rack" -verify_arch arm64 x86_64
+          codesign --force --sign - "$host"
+          codesign --force --sign - "$probe"
+          codesign --verify --strict "$host"
+          ./build/RackCheck_artefacts/Release/RackCheck "$probe" "$host"
+          mkdir -p Inserts
+          ditto "$host" "Inserts/Cubase Rack.vst3"
+          tar -cf rack.tar Inserts
+          pkgbuild --root Inserts --install-location /Library/Audio/Plug-Ins/VST3 --identifier io.github.gio-dev-bio.cubaserack --version 0.5.0 Cubase-Rack-0.5.0-Universal.pkg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rack
+          path: |
+            rack.tar
+            Rack.png
+            Cubase-Rack-0.5.0-Universal.pkg
+          if-no-files-found: error
