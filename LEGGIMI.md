@@ -1,4 +1,12 @@
-# Cubase Bridge 0.3.0 · macOS Universal
+# Cubase Bridge 0.4.0
+
+**[Guida al mix automatico e al Mid/Side](AUTO-MIX.md)** · [Compilazione e installer per macOS](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50070097135)
+
+La versione 0.4 include Manager, due VST3 e lo ZIP di configurazione. Il DSP di Monitor è disattivato all’inizio e può cambiare l’audio quando autorizzi Control. La modalità Assistant permette di inviare note. Usa una copia del progetto.
+
+![Esempio Mid/Side del basso con dati simulati](docs/Mid-Side.png)
+
+## Archivio della versione 0.3.0
 
 Versione di sviluppo da provare su una copia del progetto. I due VST3 funzionano anche senza Python. Il pacchetto di installazione non è firmato né notarizzato da Apple. I plugin hanno firma ad hoc.
 
@@ -35,3 +43,4 @@ Il pacchetto 0.2.0 contiene solo Monitor. Per 0.3.0 usare la versione corrispond
 Sul master posizionare Cubase Balance come ultimo insert. Riprodurre la sola reference per 10 secondi attivi con Learn reference, evitando una doppia elaborazione. Tornare al mix e premere Reset meters. Confrontare sezioni simili. Le dieci bande sono normalizzate per energia, con tolleranza predefinita ±3 dB. Dopo un salto o un loop la loudness integrata riparte. I picchi ai confini possono sfuggire. Verificare sempre con un meter validato.
 
 Il bridge aggiunge spectrum, mix_review, trend, key_candidates, snapshot, mapped_control e measure_change. Consultare README.md per il mapping. Nel Bridge da Terminale i controlli estesi sono disabilitati salvo CUBASE_BRIDGE_WRITE=1. La destinazione MIDI dipende dalle assegnazioni di Cubase e non viene selezionata tramite ID.
+

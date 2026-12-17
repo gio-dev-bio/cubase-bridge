@@ -1,4 +1,22 @@
-# Cubase Bridge
+# Cubase Bridge · Auto Mix 0.4.0
+
+**Experimental macOS build** · [Build status and installers](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50070097135) · [Guida italiana](AUTO-MIX.md)
+
+Install the package for your Mac after quitting Cubase and the previous Manager. The PKG includes the desktop app, Monitor and Balance VST3, and a small Desktop configuration ZIP accessible via **Mostra ZIP**. It is unsigned and lacks Apple notarization. Test on a saved copy of one project. Older 0.3.0 installers below lack Auto Mix.
+
+![Mid and Side band readings from simulated bus data](docs/Mid-Side.png)
+
+*Manager showing simulated bass measurements. The panel averages active frames from the last three seconds.*
+
+### First pass
+
+Use Monitor on independent group inserts with distinct roles, including Kick and at least one other role besides Mix. Insert Balance last on Stereo Out. Play a representative loop continuously. Click **Analizza** to see a proposal. Select **Control** only when ready to authorize changes, then click **Mix automatico**. Check **Mid / Side**, audition in mono, and use **Annulla mix** during playback or **Reset mix** on each Monitor to return to dry. Restarting the server clears undo history. Save a separate project version and verify recall.
+
+The new tools are `auto_mix`, `mid_side`, `mix_state` and `set_mid_side`. The Manager starts in Monitor mode. Assistant enables notes. Control additionally enables audio edits on Monitor. MIDI output requires a separately selected port and manual mappings. The Manager cannot verify which external plug-in receives a MIDI change. Its undo covers the built-in insert processing only.
+
+This version measures a short passage and applies static trim, routed bell EQ, M/S gain, low-Side shelving and linked compression inside Monitor. Balance stays passive. Results depend on arrangement and routing. A second measurement checks peak and mono loss and attempts rollback for extreme readings. Playback interruptions can prevent acknowledgment. There is no automated whole-song pass or sample-exact A/B playback.
+
+## Previous version · 0.3.0
 
 **0.3.0 · macOS Universal · VST3 · Apple Silicon & Intel**
 
@@ -197,3 +215,4 @@ CI checks synthetic DSP signals, MCP communication and simulated MIDI output. It
 ---
 
 Independent project by [gio-dev-bio](https://github.com/gio-dev-bio). Unaffiliated with Steinberg. No project license has been selected. Review dependency licenses before redistributing binaries.
+
