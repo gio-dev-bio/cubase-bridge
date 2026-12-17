@@ -1,8 +1,6 @@
 name: Mix inserts
 on:
-  push:
-    branches: [mix-engine-v2]
-    paths: ['*.cpp','*.h',CMakeLists.txt,.github/workflows/inserts.yml]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

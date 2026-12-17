@@ -28,7 +28,7 @@ def valid(p):
     if (
         not isinstance(p, dict)
         or not keys <= p.keys()
-        or p.keys() - keys - metrics - {"fft", "tone", "target", "start", "outside_s"}
+        or p.keys() - keys - metrics - {"mid_db","side_db","channels","mix_word", "fft", "tone", "target", "start", "outside_s"}
     ):
         return False
     if (
@@ -37,7 +37,7 @@ def valid(p):
         or p["bus"] not in buses
     ):
         return False
-    for name, n in (("bands", 5), ("tone", 10), ("target", 10), ("outside_s", 10)):
+    for name, n in (("mid_db",10),("side_db",10),("bands", 5), ("tone", 10), ("target", 10), ("outside_s", 10)):
         if name in p and (
             not isinstance(p[name], list)
             or len(p[name]) != n
@@ -56,6 +56,8 @@ def valid(p):
         and min(p["imbalance_s"], p["mono_loss_s"]) >= 0
     ):
         return False
+    if "channels" in p and p["channels"] not in (1,2):return False
+    if "mix_word" in p and (type(p["mix_word"]) is not int or not 0 <= p["mix_word"] <= 562949953421311):return False
     if "start" in p and (
         not isinstance(p["start"], str) or not re.fullmatch(r"-?\d{1,19}", p["start"])
     ):

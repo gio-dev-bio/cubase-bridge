@@ -1,0 +1,106 @@
+name: Bridge Auto Mix macOS
+on:
+  push:
+    branches: [mix-engine-v2]
+    paths: ["*.h","*.cpp",CMakeLists.txt,manager.py, automix.py, check_mix.py, bridge.py, engine.py, package.py, .github/workflows/mix.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  vst:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          c++ -std=c++17 mix_test.cpp -o check && ./check
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+          cmake --build build --config Release --target AnalysisChecks Monitor_VST3 Balance_VST3 --parallel 3
+          ./build/AnalysisChecks
+          mkdir Inserts
+          for name in Monitor Balance; do
+            p="build/${name}_artefacts/Release/VST3/Cubase $name.vst3"
+            lipo "$p/Contents/MacOS/Cubase $name" -verify_arch arm64 x86_64
+            mkdir -p "$p/Contents/Resources"
+            cp docs/libebur128-LICENSE.txt "$p/Contents/Resources/"
+            codesign --force --sign - "$p"
+            codesign --verify --strict "$p"
+            ditto "$p" "Inserts/Cubase $name.vst3"
+          done
+          tar -cf inserts.tar Inserts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Inserts
+          path: inserts.tar
+  package:
+    needs: vst
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            chip: AppleSilicon
+          - os: macos-15-intel
+            chip: Intel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Package desktop app
+        run: |
+          python -m pip install 'pyinstaller==6.16.0' 'mcp==1.29.0' 'PySide6-Essentials==6.8.3' pillow 'python-rtmidi==1.5.8'
+          python check_mix.py
+          python - <<'PY'
+          from PIL import Image,ImageDraw
+          im=Image.new('RGBA',(1024,1024))
+          d=ImageDraw.Draw(im)
+          d.rounded_rectangle((76,76,948,948),205,fill='#65e3c2')
+          for i,h in enumerate([8,24,39,19,7]):
+              x=232+140*i
+              for y in (512-h*7,512+h*7):
+                  d.ellipse((x-35,y-35,x+35,y+35),fill='#11242a')
+              d.line((x,512-h*7,x,512+h*7),fill='#11242a',width=70)
+          im.save('App.icns')
+          PY
+          python -m PyInstaller --windowed --collect-all rtmidi --onedir --name 'Cubase Bridge' --icon App.icns --osx-bundle-identifier it.bayaka.cubasebridge.manager --copy-metadata mcp --collect-submodules uvicorn --collect-submodules mcp.server --exclude-module mcp.cli --hidden-import anyio._backends._asyncio --exclude-module tkinter manager.py
+      - name: Test bundled server and graphical client
+        run: |
+          BIN="dist/Cubase Bridge.app/Contents/MacOS/Cubase Bridge"
+          file "$BIN"
+          codesign --verify --deep --strict "dist/Cubase Bridge.app"
+          "$BIN" --smoke || { cat ~/.cubase-manager/server.log; exit 1; }
+          "$BIN" --ui-test || { cat ~/.cubase-manager/server.log; exit 1; }
+          test -s Preview.png
+      - uses: actions/download-artifact@v4
+        with:
+          name: Inserts
+      - name: Assemble unified installer
+        run: |
+          tar -xf inserts.tar
+          mkdir -p payload/Applications payload/Library/Audio/Plug-Ins/VST3
+          mv "dist/Cubase Bridge.app" payload/Applications/
+          mv Inserts/*.vst3 payload/Library/Audio/Plug-Ins/VST3/
+          python package.py
+          pkgbuild --analyze --root payload components.plist
+          python package.py
+          pkg="Cubase-Bridge-0.4.0-${{ matrix.chip }}.pkg"
+          pkgbuild --root payload --install-location / --component-plist components.plist --identifier it.bayaka.cubasebridge.suite --version 0.4.0 "$pkg"
+          pkgutil --payload-files "$pkg" > files.txt
+          for n in "Applications/Cubase Bridge.app/Contents/MacOS/Cubase Bridge" "Cubase Monitor.vst3/Contents/MacOS/Cubase Monitor" "Cubase Balance.vst3/Contents/MacOS/Cubase Balance" "Cubase-Bridge-Desktop.zip"; do grep -F "$n" files.txt; done
+          cp "payload/Library/Application Support/CubaseBridge/Cubase-Bridge-Desktop.zip" .
+          shasum -a 256 "$pkg" > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cubase-Bridge-0.4.0-${{ matrix.chip }}
+          path: |
+            *.pkg
+            Cubase-Bridge-Desktop.zip
+            SHA256SUMS
+            Preview.png
+          compression-level: 0

@@ -80,6 +80,8 @@ def snapshot(slot: Literal["A", "B"], seconds: float = 3) -> dict[str, object]:
 @server.tool()
 def send_advice(instance_id: str, message: str) -> str:
     """Display a short client-authored mix suggestion for a recent meters ID. Empty text clears it. No audio changes."""
+    if os.getenv("CB_MANAGED"):import automix
+    if os.getenv("CB_MANAGED") and automix.mode=="Monitor":raise ValueError("Seleziona Assistant o Control")
     if (
         not re.fullmatch("[0-9a-f]{32}", instance_id)
         or instance_id not in last_seen
