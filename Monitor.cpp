@@ -1,4 +1,5 @@
 #include "Analysis.h"
+#include "MixDSP.h"
 #include <deque>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
@@ -23,6 +24,7 @@ class Monitor final : public juce::AudioProcessor, private juce::Thread {
   ScopeTrace scope;
   bool scopeReady = false;
 #endif
+  MixDSP mix;
   Target target;
   Reading reading;
   Stats current{-120, -120, 0};
@@ -61,6 +63,7 @@ public:
   }
   void prepareToPlay(double, int) override {
     stopThread(-1);
+    mix.prepare(getSampleRate());
     queue.reset();
     pos = 0;
     slot = -1;
@@ -71,6 +74,10 @@ public:
   void processBlock(juce::AudioBuffer<float> &b, juce::MidiBuffer &) override {
     if (!b.getNumChannels())
       return;
+#if !CB_MASTER
+    juce::ScopedNoDenormals noDenormals;
+    mix.process(b.getArrayOfWritePointers(),b.getNumChannels(),b.getNumSamples());
+#endif
     long long start = -1;
     if (auto *ph = getPlayHead())
       if (auto info = ph->getPosition())
@@ -128,6 +135,10 @@ public:
     juce::String silentPayload;
 #if CB_MASTER
     ScopeTrace trace;
+#endif
+#if !CB_MASTER
+    auto path = juce::File::getSpecialLocation(juce::File::userHomeDirectory)
+        .getChildFile("Library/Application Support/CubaseBridge").getChildFile(id+".mix");
 #endif
     int pollMs = 40;
     while (!threadShouldExit()) {
@@ -199,6 +210,18 @@ public:
       }
 #else
       obj->setProperty("bus", roles[f.role]);
+      obj->setProperty("mix_word", int(mix.applied.load()));
+      if(path.existsAsFile() && path.getSize()<=96){
+        auto cmd = juce::StringArray::fromTokens(path.loadFileAsString().trim()," ","");
+        if(cmd.size()==4 && cmd[0]==roles[f.role] && f.role==role->getIndex()
+           && cmd[1].getLargeIntValue()>=juce::Time::currentTimeMillis()){
+          const auto v=cmd[3].getLargeIntValue();
+          auto previous=uint32_t(cmd[2].getLargeIntValue());
+          if(v>=0 && v<=2147483647 && MixDSP::valid(uint32_t(v)))
+            mix.target.compare_exchange_strong(previous,uint32_t(v));
+        }
+        path.deleteFile();
+      }
 #endif
       obj->setProperty("start", juce::String(f.start));
       obj->setProperty("lufs_m", data.m);
@@ -300,6 +323,9 @@ public:
   void getStateInformation(juce::MemoryBlock &b) override {
     juce::MemoryOutputStream out(b, false);
     out.writeInt(role->getIndex());
+#if !CB_MASTER
+    out.writeInt(int(mix.target.load()));
+#endif
 #if CB_MASTER
     std::lock_guard<std::mutex> l(target.mutex);
     out.writeBool(target.learned);
@@ -319,6 +345,15 @@ public:
       target.tolerance = juce::jlimit(1.f, 9.f, in.readFloat());
       for (auto &x : target.saved)
         x = juce::jlimit(-120., 0., in.readDouble());
+    }
+#endif
+#if !CB_MASTER
+    if (n==4 || n==8){
+      juce::MemoryInputStream in(p,size_t(n),false);
+      *role=juce::jlimit(0,roles.size()-1,in.readInt());
+      auto v=n==8?uint32_t(in.readInt()):0u;
+      mix.target.store(MixDSP::valid(v)?v:0u);
+      return;
     }
 #endif
     if (n == 4)

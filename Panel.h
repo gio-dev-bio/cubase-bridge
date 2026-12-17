@@ -2,7 +2,8 @@ using namespace juce;
 class MonitorPanel final : public AudioProcessorEditor, private Timer {
   Monitor &owner;
   ComboBox bus, ref;
-  TextButton tabs[4];
+  TextButton tabs[4], resetMix{"Reset mix"};
+  Label mixLabel;
   int page = 0, tick = 0;
   StringArray ids, names;
   String selected, note;
@@ -14,6 +15,9 @@ class MonitorPanel final : public AudioProcessorEditor, private Timer {
   const Colour mint{0xff65eac6}, gold{0xffffbf63}, ink{0xffeef3f6},
       dim{0xffa4afb8}, line{0xff31383f};
   void timerCallback() override {
+    auto word=owner.mix.target.load();
+    resetMix.setEnabled(word!=0);
+    mixLabel.setText(word ? "Auto Mix    "+String((int(word&127)-60)/10.,1)+" dB     EQ  -"+String(((word>>7)&31)/10.,1)+" dB @ "+String(int((word>>12)&16383))+" Hz     Comp  "+((word>>26)?String(-int(word>>26))+" dB":"Off") : String("Auto Mix    /    Dry"),dontSendNotification);
     bus.setSelectedItemIndex(owner.role->getIndex(), dontSendNotification);
     StringArray next, labels;
     bool refreshList = false;
@@ -86,7 +90,13 @@ class MonitorPanel final : public AudioProcessorEditor, private Timer {
 public:
   explicit MonitorPanel(Monitor &m) : AudioProcessorEditor(m), owner(m) {
     setOpaque(true);
-    setSize(820, 570);
+    setSize(820, 612);
+    addAndMakeVisible(resetMix);
+    addAndMakeVisible(mixLabel);
+    mixLabel.setColour(Label::textColourId,mint);
+    mixLabel.setBounds(22,571,635,32);
+    resetMix.setBounds(665,571,130,30);
+    resetMix.onClick=[this]{owner.mix.target.store(0);owner.updateHostDisplay();};
     bus.addItemList(m.roles, 1);
     ref.addItem("Off", 1);
     ref.setSelectedId(1, dontSendNotification);

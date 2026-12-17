@@ -1,0 +1,34 @@
+name: Mix inserts
+on:
+  push:
+    branches: [mix-engine-v2]
+    paths: ['*.cpp','*.h',CMakeLists.txt,.github/workflows/inserts.yml]
+permissions:
+  contents: read
+jobs:
+  vst:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          c++ -std=c++17 mix_test.cpp -o check && ./check
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+          cmake --build build --config Release --target AnalysisChecks Monitor_VST3 Balance_VST3 --parallel 3
+          ./build/AnalysisChecks
+          mkdir Inserts
+          for name in Monitor Balance; do
+            p="build/${name}_artefacts/Release/VST3/Cubase $name.vst3"
+            lipo "$p/Contents/MacOS/Cubase $name" -verify_arch arm64 x86_64
+            mkdir -p "$p/Contents/Resources"
+            cp docs/libebur128-LICENSE.txt "$p/Contents/Resources/"
+            codesign --force --sign - "$p"
+            codesign --verify --strict "$p"
+            ditto "$p" "Inserts/Cubase $name.vst3"
+          done
+          tar -cf inserts.tar Inserts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Inserts
+          path: inserts.tar
