@@ -6,11 +6,26 @@ Check how kick and bass interact, then listen to what changes across the full mi
 
 [Download 0.3.0 · Universal ZIP](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/49834868763/artifacts/17018831567) · [Verified build](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/49834868763) · [Installation](#installation) · [Kick and bass](#compare-a-kick-and-bass) · [MCP setup](#connect-an-mcp-client) · [Italian guide](LEGGIMI.md)
 
+## Cubase Bridge Manager
+
+**macOS download** · [Apple Silicon](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50044059733/artifacts/17110608394) · [Intel](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50044059733/artifacts/17111700176) · [Build and test results](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50044059733)
+
+![Cubase Bridge Manager](docs/Cubase-Bridge-Manager.png)
+
+1. Sign in to GitHub and download the archive for your Mac. Extract it, open the DMG and drag **Cubase Bridge** to **Applications**. The app includes the server and Python runtime. Install the VST3 plug-ins separately. The app has an ad hoc signature and is not notarized by Apple.
+2. Quit any previous Bridge or terminal monitor using UDP port 48761. Open the app and click **Verifica connessione**. This checks the local MCP server and its tool list. It can pass with Cubase closed.
+3. Choose **Configura client…** to select a compatible JSON file with an `mcpServers` object. Confirm to back up the file and update the `cubase-bridge` entry. Alternatively, use **Copia configurazione**. Restart the client.
+4. Play a project with Monitor or Balance inserted and ask the client to call `meters`. Check for the expected bus names. The Manager disables MIDI commands.
+
+Closing the window keeps the server running. Use the menu bar icon to reopen it or **Esci** to quit. Restarting clears in-memory snapshots. GitHub download links expire on 17 March 2027.
+
+## Components
+
 | Component | Placement | What you can check |
 | --- | --- | --- |
 | **Cubase Monitor** | One insert per selected track or group | Aligned spectra, relative phase and overlap from 20 to 300 Hz |
 | **Cubase Balance** | Last insert on Stereo Out | Ten-band reference comparison, vectorscope, stereo balance, mono loss, LUFS and true peak |
-| **Cubase Bridge** | Optional local Python process | Compare captures, summarize master warnings and send notes to individual instances |
+| **Cubase Bridge** | Desktop Manager or standalone Python process | Compare captures, summarize master warnings and send notes to individual instances |
 
 **Start with three inserts.** Add Monitor to Kick and Bass, then Balance to Stereo Out. Play a drop. Compare the two tracks once they align, then check the master in stereo and mono. No Python setup is needed for either plug-in display.
 
@@ -77,7 +92,7 @@ Only the tracks you want to inspect need an insert. The first three views work w
 
 > **Development build** — Both plug-ins have ad hoc signatures. The installer is unsigned and has no Apple notarization. macOS may block installation. Test on a copy of your session.
 
-### Optional local bridge
+### Alternative setup for the standalone Python bridge
 
 Extract `Cubase-Bridge.zip` to a permanent location. Install Python 3.12, then run the following from the extracted `Bridge` folder. Setup creates a local virtual environment and downloads the dependencies.
 
@@ -90,7 +105,7 @@ Play the project to see readings in Terminal. **Stop the terminal monitor with C
 
 ## Connect an MCP client
 
-Use a client that supports local Model Context Protocol (MCP) servers over standard input and output. Replace the example path with the absolute path to your copy of `Bridge.command`.
+If you installed Manager, use its built-in configuration above and skip the JSON example. For the standalone Python bridge, use a client that supports local Model Context Protocol (MCP) servers over standard input and output. Replace the example path with the absolute path to your copy of `Bridge.command`.
 
 ```json
 {
