@@ -35,7 +35,7 @@ int main(int argc,char** argv){
         Rack r;r.prepareToPlay(rate,64);
         impulse<float>(r,.75,0);
         for(int i=0;i<3;i++){
-            auto slot=r.load(probe);VERIFY(slot->fx);slot->bypass=false;r.replace(i,std::move(slot));
+            auto slot=r.load(probe);if(!slot->fx)std::cerr<<slot->problem<<std::endl;VERIFY(slot->fx);slot->bypass=false;r.replace(i,std::move(slot));
         }
         VERIFY(r.getLatencySamples()==111);
         impulse<float>(r,.09375,111);

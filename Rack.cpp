@@ -229,11 +229,12 @@ public:
         OwnedArray<PluginDescription> types;
         fmt.findAllTypesForFile(types,file.getFullPathName());
         for(auto* d:types){
-            if(d->isInstrument||d->name=="Cubase Rack"||d->numInputChannels<1||d->numOutputChannels<1)continue;
+            if(d->isInstrument||d->name=="Cubase Rack")continue;
             if(cls.isNotEmpty()&&d->createIdentifierString()!=cls)continue;
             s->desc=*d;s->classKey=d->createIdentifierString();
             s->fx=fmt.createInstanceFromDescription(*d,rate,chunk,s->problem);
             if(!s->fx)continue;
+            if(s->fx->getMainBusNumInputChannels()<1||s->fx->getMainBusNumOutputChannels()<1){s->fx.reset();continue;}
             if(data.getSize())s->fx->setStateInformation(data.getData(),int(data.getSize()));
             s->missing.reset();
             s->fx->addListener(this);
