@@ -1,0 +1,71 @@
+name: Cubase Bridge Suite 0.5
+on:
+  push:
+    branches: [vst3-rack-v1]
+    paths: [.github/workflows/suite.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: macos-15-intel
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50070097135
+          name: Inserts
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50109124054
+          name: Rack
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50109136163
+          name: Manager-Intel
+          path: builds/Manager-Intel
+      - name: Verify payload and build macOS installers
+        run: |
+          tar -xf inserts.tar
+          tar -xf rack.tar
+          mkdir -p payload/Applications payload/Library/Audio/Plug-Ins/VST3
+          for p in Inserts/*.vst3; do
+            binary=$(basename "$p" .vst3)
+            lipo "$p/Contents/MacOS/$binary" -verify_arch arm64 x86_64
+            codesign --verify --strict "$p"
+            ditto "$p" "payload/Library/Audio/Plug-Ins/VST3/$binary.vst3"
+          done
+          for chip in Intel; do
+            tar -xf "builds/Manager-$chip/manager.tar" -C payload/Applications
+            app="payload/Applications/Cubase Bridge.app"
+            arch=arm64
+            if [ "$chip" = Intel ]; then arch=x86_64; fi
+            lipo "$app/Contents/MacOS/Cubase Bridge" -verify_arch "$arch"
+            codesign --verify --deep --strict "$app"
+            python3 package.py
+            pkgbuild --analyze --root payload components.plist
+            python3 package.py
+            pkg="Cubase-Bridge-0.5.0-$chip.pkg"
+            pkgbuild --root payload --install-location / --component-plist components.plist --identifier it.bayaka.cubasebridge.suite --version 0.5.0 "$pkg"
+            pkgutil --payload-files "$pkg" > files.txt
+            for n in "Applications/Cubase Bridge.app/Contents/MacOS/Cubase Bridge" "Cubase Rack.vst3/Contents/MacOS/Cubase Rack" "Cubase Monitor.vst3/Contents/MacOS/Cubase Monitor" "Cubase Balance.vst3/Contents/MacOS/Cubase Balance" "Cubase-Bridge-Desktop.zip"; do grep -F "$n" files.txt; done
+            mv "$app" "built-$chip.app"
+            mv components.plist "$chip.plist"
+          done
+          cp "payload/Library/Application Support/CubaseBridge/Cubase-Bridge-Desktop.zip" .
+          shasum -a 256 Cubase-Bridge-0.5.0-*.pkg Cubase-Bridge-Desktop.zip > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cubase-Bridge-0.5.0
+          path: |
+            Cubase-Bridge-0.5.0-*.pkg
+            Cubase-Bridge-Desktop.zip
+            SHA256SUMS
+            Rack.png
+          compression-level: 0
