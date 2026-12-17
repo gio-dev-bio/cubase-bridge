@@ -39,7 +39,7 @@ jobs:
               d.line((x,512-h*7,x,512+h*7),fill='#11242a',width=70)
           im.save('App.icns')
           PY
-          python -m PyInstaller --windowed --onedir --name 'Cubase Bridge' --icon App.icns --osx-bundle-identifier it.bayaka.cubasebridge.manager --copy-metadata mcp --collect-submodules uvicorn --collect-submodules mcp --exclude-module tkinter manager.py
+          python -m PyInstaller --windowed --onedir --name 'Cubase Bridge' --icon App.icns --osx-bundle-identifier it.bayaka.cubasebridge.manager --copy-metadata mcp --collect-submodules uvicorn --collect-submodules mcp.server --exclude-module mcp.cli --hidden-import anyio._backends._asyncio --exclude-module tkinter manager.py
       - name: Test bundled server and graphical client
         run: |
           BIN="dist/Cubase Bridge.app/Contents/MacOS/Cubase Bridge"
