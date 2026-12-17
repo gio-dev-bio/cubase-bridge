@@ -1,3 +1,15 @@
+# Cubase Rack 0.5.0 · VST3 host
+
+[Guida italiana](RACK.md) · [Test coverage](RACK-TESTS.md) · [Rack build](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50101918693) · [Manager builds](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50102444877)
+
+![Cubase Rack editor with proposed three-slot chain before loading](docs/Cubase-Rack.png)
+
+The three slots start empty. **Carica catena** looks for locally installed FabFilter Pro-Q 4, Pro-C 2 and a second Pro-Q 4. Every newly loaded effect starts in bypass. **Scegli** selects another VST3 effect. Third-party plug-ins and licenses are not distributed. The third slot is intended for Mid/Side work. Select placement inside the hosted EQ before use.
+
+**Control** in Manager and **Controllo AI** in the rack allow targeted writes through the local MCP client. The app exposes rack_list, rack_parameters, rack_edit, rack_bypass and rack_undo alongside the previous tools. Auto Mix still targets the built-in Monitor DSP. Existing inserts outside the rack are unaffected by the new rack tools. Test on a copy of the session. Commercial plug-in compatibility and Cubase in-host validation are pending.
+
+---
+
 # Cubase Bridge · Auto Mix 0.4.0
 
 **Experimental macOS build** · [Build status and installers](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50070097135) · [Guida italiana](AUTO-MIX.md)
@@ -215,4 +227,5 @@ CI checks synthetic DSP signals, MCP communication and simulated MIDI output. It
 ---
 
 Independent project by [gio-dev-bio](https://github.com/gio-dev-bio). Unaffiliated with Steinberg. No project license has been selected. Review dependency licenses before redistributing binaries.
+
 
