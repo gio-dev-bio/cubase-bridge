@@ -17,7 +17,7 @@ class MonitorPanel final : public AudioProcessorEditor, private Timer {
   void timerCallback() override {
     auto word=owner.mix.target.load();
     resetMix.setEnabled(word!=0);
-    mixLabel.setText(word ? "Auto Mix    "+String((int(word&127)-60)/10.,1)+" dB     EQ  -"+String(((word>>7)&31)/10.,1)+" dB @ "+String(int((word>>12)&16383))+" Hz     Comp  "+((word>>26)?String(-int(word>>26))+" dB":"Off") : String("Auto Mix    /    Dry"),dontSendNotification);
+    mixLabel.setText(word ? "Auto Mix    "+String((int(word&127)-60)/10.,1)+" dB     EQ  -"+String(((word>>7)&31)/10.,1)+" dB @ "+String(int((word>>12)&16383))+" Hz     Comp  "+(((word>>26)&31)?String(-int((word>>26)&31))+" dB":"Off")+"   "+(((word>>31)&3)==1?"Mid":(((word>>31)&3)==2?"Side":"Stereo"))+"  S<120 -"+String(((word>>33)&63)/10.,1)+" dB" : String("Auto Mix    /    Dry"),dontSendNotification);
     bus.setSelectedItemIndex(owner.role->getIndex(), dontSendNotification);
     StringArray next, labels;
     bool refreshList = false;

@@ -130,6 +130,7 @@ public:
         N, juce::dsp::WindowingFunction<float>::hann);
     Analysis analysis;
     std::array<float, 2 * N> buf{};
+    std::array<std::complex<float>, N/2> leftBins{};
     Snapshot storage;
     auto *view = &storage;
     juce::String silentPayload;
@@ -159,6 +160,7 @@ public:
       view->start = f.start;
       view->time = juce::Time::getMillisecondCounterHiRes();
       std::array<double, 5> bands{};
+      std::array<double,10> mp{},sp{};
       double ll = 0, rr = 0, lr = 0;
       for (int channel = 0; !s.silent && channel < f.channels; ++channel) {
         const auto *ch = channel == 0 ? &f.l : &f.r;
@@ -180,6 +182,13 @@ public:
           }
           if (k < int(view->mid.size()))
             view->mid[k] += weight * c;
+          if(channel==0)leftBins[k]=c;
+          const auto band=bandIndex(hz);
+          if(band>=0 && channel==f.channels-1){
+            auto midPower=double(std::norm((leftBins[k]+c)*.5f));
+            mp[band]+=midPower;
+            sp[band]+=double(std::norm((leftBins[k]-c)*.5f));
+          }
           view->power[k] += weight * power;
           if (hz < 20 || hz >= 20000)
             continue;
@@ -199,6 +208,14 @@ public:
       auto *obj = new juce::DynamicObject();
       juce::var msg(obj);
       obj->setProperty("id", id);
+      juce::Array<juce::var> midDb,sideDb;
+      for(int band=0;band<10;band++){
+        midDb.add(db(std::sqrt(mp[band]*2/1.5)/N));
+        sideDb.add(db(std::sqrt(sp[band]*2/1.5)/N));
+      }
+      obj->setProperty("mid_db",juce::var(midDb));
+      obj->setProperty("side_db",juce::var(sideDb));
+      obj->setProperty("channels",f.channels);
 #if CB_MASTER
       obj->setProperty("bus", "Master");
       if (s.stereo) {
@@ -210,15 +227,15 @@ public:
       }
 #else
       obj->setProperty("bus", roles[f.role]);
-      obj->setProperty("mix_word", int(mix.applied.load()));
+      obj->setProperty("mix_word", juce::int64(mix.applied.load()));
       if(path.existsAsFile() && path.getSize()<=96){
         auto cmd = juce::StringArray::fromTokens(path.loadFileAsString().trim()," ","");
         if(cmd.size()==4 && cmd[0]==roles[f.role] && f.role==role->getIndex()
            && cmd[1].getLargeIntValue()>=juce::Time::currentTimeMillis()){
           const auto v=cmd[3].getLargeIntValue();
-          auto previous=uint32_t(cmd[2].getLargeIntValue());
-          if(v>=0 && v<=2147483647 && MixDSP::valid(uint32_t(v)))
-            mix.target.compare_exchange_strong(previous,uint32_t(v));
+          auto previous=MixDSP::Word(cmd[2].getLargeIntValue());
+          if(v>=0 && v<562949953421312LL && MixDSP::valid(MixDSP::Word(v)))
+            mix.target.compare_exchange_strong(previous,MixDSP::Word(v));
         }
         path.deleteFile();
       }
@@ -324,7 +341,7 @@ public:
     juce::MemoryOutputStream out(b, false);
     out.writeInt(role->getIndex());
 #if !CB_MASTER
-    out.writeInt(int(mix.target.load()));
+    out.writeInt64(juce::int64(mix.target.load()));
 #endif
 #if CB_MASTER
     std::lock_guard<std::mutex> l(target.mutex);
@@ -348,10 +365,10 @@ public:
     }
 #endif
 #if !CB_MASTER
-    if (n==4 || n==8){
+    if (n==4 || n==12){
       juce::MemoryInputStream in(p,size_t(n),false);
       *role=juce::jlimit(0,roles.size()-1,in.readInt());
-      auto v=n==8?uint32_t(in.readInt()):0u;
+      auto v=n==12?MixDSP::Word(in.readInt64()):0u;
       mix.target.store(MixDSP::valid(v)?v:0u);
       return;
     }
