@@ -25,7 +25,7 @@ jobs:
           for n in Rack Monitor Balance; do
             p="Cubase $n.vst3"
             ditto "build/${n}_artefacts/Release/VST3/$p" "root/$p"
-            lipo -verify_arch x86_64 arm64 "root/$p/Contents/MacOS/Cubase $n"
+            lipo "root/$p/Contents/MacOS/Cubase $n" -verify_arch x86_64 arm64
             codesign --force --sign - --timestamp=none "root/$p"
             codesign --verify --deep "root/$p"
           done
