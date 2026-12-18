@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+[ "$3" = "/" ] || exit 1
+u=$(/usr/bin/stat -f %Su /dev/console)
+idnum=$(/usr/bin/id -u "$u")
+[ "$idnum" -ge 501 ] || exit 1
+runuser(){ /bin/launchctl asuser "$idnum" /usr/bin/sudo -H -u "$u" /usr/bin/python3 -IB "$@"; }
+runuser -c 'import sys; assert sys.version_info >= (3,9)'
+d=$(/usr/bin/mktemp -d /private/tmp/cn6.XXXXXXXX)
+trap '/bin/rm -rf "$d"' EXIT
+src=$(dirname "$0")
+/bin/cp "$src"/*.py "$src"/*.js "$src"/launch.sh "$d/"
+chmod 755 "$d"
+chmod 644 "$d"/*
+runuser "$d/install.py"

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <memory>
 #include <type_traits>
+#include "Role.h"
 using namespace juce;
 
 namespace cb {
@@ -101,7 +102,12 @@ class Rack final: public AudioProcessor,private Timer,private AsyncUpdater,priva
 public:
     VST3PluginFormat fmt;
     std::array<std::unique_ptr<Slot>,count> slots;
-    String id=uid(),label,notice;
+    String id=uid(),label,notice,hostName;
+    RoleDetector detector;
+    void updateTrackProperties(const TrackProperties& p) override {
+        const ScopedLock l(management);
+        hostName=p.name.value_or(String{}).trim().substring(0,128);
+    }
     bool armed=false,prepared=false;
     double rate=44100,step=1./441;
     int chunk=512,mainCh=2,sideCh=0;
@@ -155,6 +161,7 @@ public:
     void init(Slot& s){s.setup(rate,chunk,mainCh,sideCh,isUsingDoublePrecision(),isNonRealtime());}
     void prepareToPlay(double sr,int n)override{
         const ScopedLock l(management);
+        detector.prepare(sr);
         rate=sr;chunk=jmax(32,n);mainCh=getMainBusNumInputChannels();sideCh=getTotalNumInputChannels()-mainCh;
         step=1./jmax(1.,sr*.012);
         dry.setSize(2,chunk);aux32.setSize(2,chunk);aux64.setSize(2,chunk);tmp.setSize(4,chunk);empty.ensureSize(4096);
@@ -172,6 +179,7 @@ public:
     void render(AudioBuffer<T>& b,bool allDry)noexcept{
         ScopedNoDenormals noDenormals;
         if(!prepared||b.getNumChannels()<mainCh+sideCh)return;
+        if(mainCh>0) detector.feed(b.getReadPointer(0),b.getNumSamples());
         for(int offset=0;offset<b.getNumSamples();offset+=chunk){
             const int n=jmin(chunk,b.getNumSamples()-offset);
             T* ptr[4]{};
@@ -308,7 +316,8 @@ public:
     }
     int ticks=0;
     var status(){
-        auto r=object();put(r,"rack",id);put(r,"label",label);put(r,"armed",armed);
+        auto r=object();put(r,"rack",id);put(r,"label",label.trim());put(r,"track_name",hostName);
+        put(r,"audio_role",String(detector.name()));put(r,"armed",armed);
         put(r,"latency",getLatencySamples());put(r,"rate",rate);put(r,"aux",sideCh);
         Array<var> list;
         int i=0;
@@ -561,3 +570,4 @@ public:
 AudioProcessorEditor* Rack::createEditor(){return new Panel(*this);}
 }
 AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new cb::Rack();}
+
