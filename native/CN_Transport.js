@@ -10,7 +10,9 @@ var primary = display.mPrimary
 var state = {}, pending = null, job = null, last = ''
 function bind(name, value) {
     var control = driver.mSurface.makeCustomValueVariable(name)
-    page.makeValueBinding(control,value).setTypeToggle()
+    var binding=page.makeValueBinding(control,value)
+    if(name==='cycle')binding.setTypeDefault()
+    else binding.setTypeToggle()
     value.mOnProcessValueChange = function(d,m,v){state[name]=v>0.5}
     return control
 }
@@ -79,7 +81,7 @@ function execute(d,m,q){
     if(q.op==='play'){if(!state.playing)pulse(start,d);return}
     if(q.op==='cycle'){
         if(typeof state.cycle!=='boolean'||typeof q.enabled!=='boolean')throw 'Cycle state unknown'
-        if(state.cycle!==q.enabled)pulse(cycle,d)
+        if(state.cycle!==q.enabled)cycle.setProcessValue(d,q.enabled?1:0)
         return
     }
     if(state.playing||bar(state.position)===null)throw 'Stop and select Bars+Beats'

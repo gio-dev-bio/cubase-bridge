@@ -1,18 +1,22 @@
-# Cubase Native
+# Cubase Native 1.3.0 RC7 per macOS
 
-**1.3.0 RC6 · macOS · MCP**
+[Scarica lo ZIP per Intel e Apple Silicon](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50381016057/artifacts/17264936636) · [Build verificata](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50381016057)
 
-Il client MCP avvia Cubase Native sul Mac. Per controllare gli effetti usa Cubase Rack. Per le misure audio usa Cubase Monitor sulle tracce e Cubase Balance su Stereo Out. I VST3 0.5 si installano separatamente. Il vecchio Manager desktop deve restare chiuso.
+Accedi a GitHub per scaricare l’archivio. L’artefatto scade il 18 marzo 2027. Il pacchetto richiede Python 3.9 o successivo in `/usr/bin/python3`. L’installer è privo di firma Developer ID e di notarizzazione Apple.
 
-## Trasporto e identificazione dei Rack nella RC6
+## Installazione e aggiornamento
 
-`rack_identify` confronta nomi univoci e `rack_set_label` salva alias locali per i Rack senza nome. Verifica separatamente il routing.
+1. Salva il progetto e chiudi Cubase. Estrai lo ZIP e apri **Cubase-Native-RC7-Universal.pkg**. Il pacchetto installa Rack, Monitor, Balance, server MCP e driver CN6. Salva un backup della configurazione modificata in `~/.codex/backup-CN6-*`.
+2. Riavvia il client MCP e verifica che `bridge_status` riporti `1.3.0-rc7`. Riapri Cubase e carica il progetto.
+3. Controlla `transport_status`. Se Cubase non risponde, verifica che CN Transport usi **CN6 Commands** in ingresso e **CN6 Feedback** in uscita. Imposta il display primario su Misure e movimenti.
 
-Per aggiornare il profilo RC5 esegui `/bin/sh native/Aggiorna.command`. Riavvia il client MCP e poi Cubase. In MIDI Remote verifica ingresso **CN6 Commands** e uscita **CN6 Feedback**. Imposta il display primario su Misure e movimenti.
+SHA-256 del file .pkg estratto `62305c9217cf1a69d0137df28b869117f97811baa77d9a2a1e4b037bea4eb29d`
 
-`transport_status` legge BPM, cursore, locatori e stato della registrazione. Sono disponibili Play, Stop, pausa, Cycle e posizionamento. Da fermo usa `transport_analyze` per 8 o 16 battute. Controlla in `transport_status` il risultato, il segnale e gli avvisi.
+## Etichette automatiche
 
-**Collaudo** · Test Python e JavaScript superati in simulazione. Sul Mac le porte CoreMIDI si aprono, ma CN6 non ha ancora risposto. La riproduzione automatica resta da verificare.
+`rack_list` indica la fonte in `label_source`. Il nome manuale del Rack ha priorità, seguito dal nome ricevuto da Cubase, dall’alias locale e infine dalla stima audio. Per i Rack senza nome, riproduci una sezione rappresentativa per almeno otto secondi. Il rilevatore analizza il primo canale prima degli effetti e cerca due finestre consecutive concordi di quattro secondi. Il risultato può essere Kick, Bass o nessuna etichetta. Le stime duplicate vengono scartate. Verifica le stime sul progetto prima di intervenire sul mix.
+
+[Guida completa](native/LEGGIMI.md)
 
 ## Dove gira Cubase Native?
 
@@ -52,7 +56,7 @@ Dalla radice del repository esegui `/usr/bin/python3 native/control_config.py` p
 ## ⚠️ Architettura obsoleta — Cubase Bridge 0.3.0
 
 > [!WARNING]
-> **Versione obsoleta.** Il vecchio server desktop e le istruzioni qui sotto sono conservati per riferimento storico. Per la RC6 segui la [guida attuale](native/LEGGIMI.md). I VST3 0.5 restano in uso.
+> **Versione obsoleta.** Il vecchio server desktop e le istruzioni qui sotto sono conservati per riferimento storico. Per la RC7 segui la [guida attuale](native/LEGGIMI.md).
 
 <details>
 <summary>Mostra le istruzioni obsolete della versione 0.3.0</summary>

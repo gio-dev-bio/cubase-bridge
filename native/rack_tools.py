@@ -34,6 +34,14 @@ def discover():
                 found.append(identity.decorate(sys.modules[__name__],r))
         except (OSError, ValueError, TypeError, AttributeError):
             continue
+    for row in found:
+        if row.get('label_source')=='audio' and any(
+                other is not row and identity.key(other.get('label',''))==identity.key(row['label'])
+                for other in found):
+            row['ambiguous']=True
+    for row in found:
+        if row.get('ambiguous'):
+            row.update(label='',label_source='none')
     return sorted(found, key=lambda a: str(a.get('label')))
 
 

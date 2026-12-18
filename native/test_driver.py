@@ -11,10 +11,10 @@ var inputMock={},received
 var outMock={sendMidi:function(d,b){received=JSON.parse(String.fromCharCode.apply(null,b.slice(6,-1)))}}
 var values={mStart:{},mStop:{},mCycleActive:{},mRecord:{}}
 var time={mPrimary:{mTransportLocator:{setTime:function(m,t){this.mOnChange({},m,t,'Bars+Beats')}},mCycleLocatorLeft:{},mCycleLocatorRight:{}},mSecondary:{mTransportLocator:{}}}
-var pg={mHostAccess:{mTransport:{mTimeDisplay:time,mValue:values}},makeValueBinding:function(){return{setTypeToggle:function(){}}}}
+var pg={mHostAccess:{mTransport:{mTimeDisplay:time,mValue:values}},makeValueBinding:function(){return{setTypeDefault:function(){},setTypeToggle:function(){}}}}
 var dev={mPorts:{makeMidiInput:function(){return inputMock},makeMidiOutput:function(){return outMock}},
 makeDetectionUnit:function(){return this},detectPortPair:function(){return this},expectInputNameEquals:function(){return this},expectOutputNameEquals:function(){},
-mMapping:{makePage:function(){return pg}},mSurface:{makeCustomValueVariable:function(n){return{setProcessValue:function(d,v){if(!v)return;if(n=='playing')state.playing=true;if(n=='stopped')state.playing=false;if(n=='cycle')state.cycle=!state.cycle}}}}}
+mMapping:{makePage:function(){return pg}},mSurface:{makeCustomValueVariable:function(n){return{setProcessValue:function(d,v){if(n=='cycle'){state.cycle=!!v;return}if(!v)return;if(n=='playing')state.playing=true;if(n=='stopped')state.playing=false;}}}}}
 function require(){return{makeDeviceDriver:function(){return dev}}}
 """ + Path(__file__).with_name('CN_Transport.js').read_text()+"""
 var counter=1000000000

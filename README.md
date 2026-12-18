@@ -1,22 +1,27 @@
 # Cubase Native
 
-**1.3.0 RC6 · macOS · MCP**
+**1.3.0 RC7 · macOS · Intel and Apple Silicon**
 
-The MCP client starts Cubase Native locally. Use Cubase Rack to control effects, Cubase Monitor on tracks and groups, and Cubase Balance on Stereo Out. Install the 0.5 VST3s separately. Keep the old desktop Manager closed.
+[Download RC7 ZIP](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50381016057/artifacts/17264936636) · [Verified build](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50381016057) · [Guida italiana](native/LEGGIMI.md) · [Native source](native/)
 
-[Native source](native/) · [Guida italiana](native/LEGGIMI.md) · [Configuration generator](native/control_config.py)
+## Install RC7
 
-## Transport and rack identification in RC6
+Sign in to GitHub to download the artifact before March 18, 2027. Save your project, quit Cubase, extract the ZIP and open **Cubase-Native-RC7-Universal.pkg**. One installer sets up Rack, Monitor, Balance, the local MCP server and CN6 MIDI Remote. It requires Python 3.9+ at `/usr/bin/python3`. The package is unsigned and has no Apple notarization.
 
-Use `rack_identify` to match unique names. `rack_set_label` saves local aliases for unnamed racks. Check routing separately.
+Restart the MCP client, check `bridge_status` for `1.3.0-rc7`, then open your Cubase project. If transport fails, check **CN6 Commands** input and **CN6 Feedback** output. Use Bars+Beats on the primary display.
 
-For an existing RC5 Control profile, run `/bin/sh native/Aggiorna.command` and restart the MCP client before Cubase. For a fresh checkout, follow the configuration steps below and copy [CN_Transport.js](native/CN_Transport.js) to `~/Documents/Steinberg/Cubase/MIDI Remote/Driver Scripts/Local/CN/Transport/`. In Cubase MIDI Remote select **CN6 Commands** as input and **CN6 Feedback** as output. Use Bars+Beats on the primary display.
+SHA-256 of the extracted package `62305c9217cf1a69d0137df28b869117f97811baa77d9a2a1e4b037bea4eb29d`
+
+## Automatic Rack labels
+
+Read `label_source` in `rack_list`. Manual Rack labels take priority over host track names, local aliases and audio estimates, in that order. On unnamed inputs, the detector examines the first channel before effects. It needs two matching four-second windows to suggest Kick or Bass. Duplicate audio guesses are suppressed. Live checks confirmed host track names and CN6 transport status. The audio fallback passed synthetic tests. Verify the estimate on real material before editing. Names alone cannot confirm routing.
+
+## Transport
 
 - Check `transport_status` for tempo, position, locators, playback and recording before sending commands.
 - Use `transport_play`, `transport_pause`, `transport_stop`, `transport_loop` and `transport_locate` to control playback. Cycle uses existing locators.
 - From stopped playback call `transport_analyze` with 8 or 16 bars. Poll `transport_status` until the analysis finishes. Check signal and warnings. Stop timing depends on MIDI Remote updates.
 
-**Validation** · Python and simulated JavaScript tests passed. CoreMIDI ports opened on macOS, but the live CN6 status request timed out. Verify a response before relying on playback automation.
 
 ## Where does Cubase Native run?
 
@@ -97,7 +102,7 @@ Independent project by [gio-dev-bio](https://github.com/gio-dev-bio). Unaffiliat
 ## ⚠️ Obsolete architecture — Cubase Bridge 0.3.0
 
 > [!WARNING]
-> **Obsolete version.** The desktop bridge and setup below are archived for historical reference. For RC6 use the [current setup](#configure-cubase_control). The 0.5 VST3s are still in use.
+> **Obsolete version.** The desktop bridge and setup below are archived for historical reference. For RC7 see [Install RC7](#install-rc7).
 
 <details>
 <summary>Show obsolete 0.3.0 instructions</summary>

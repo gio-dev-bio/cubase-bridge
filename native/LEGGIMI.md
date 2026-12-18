@@ -1,10 +1,20 @@
-# Cubase Native 1.3.0 RC6 per macOS
+# Cubase Native 1.3.0 RC7 per macOS
 
-## Installazione da Control RC5
-1. Salva il progetto. Estrai la cartella e avvia Aggiorna.command. In alternativa, dalla cartella estratta esegui /bin/sh Aggiorna.command. Il programma prova il server e il driver in simulazione, copia i moduli in ~/Library/Application Support/CubaseNative-RC6 e il driver in ~/Documents/Steinberg/Cubase/MIDI Remote/Driver Scripts/Local/CN/Transport. Aggiorna soltanto il profilo cubase_control e conserva il backup config.pre-rc6-* in ~/.codex.
-2. Riavvia il client MCP e richiama bridge_status per avviare Control. Verifica versione, midi e midi_error. Poi riapri Cubase 16 oppure ricarica gli script MIDI Remote. Se necessario associa manualmente ingresso CN6 Commands e uscita CN6 Feedback al driver CN Transport. Non usare queste porte per registrare note o per il MIDI Thru.
-3. Usa un progetto di prova, con tempo primario in Misure e movimenti. Verifica transport_status. midi=true indica solo che le porte sono aperte. Se manca la risposta verifica le porte e l'attivazione dello script. In caso di errore CoreMIDI le funzioni Rack restano indipendenti.
-4. Per tornare alla RC5 ripristina la sezione cubase_control dal backup e disattiva il driver CN Transport. Riavvia il client.
+[Scarica lo ZIP per Intel e Apple Silicon](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50381016057/artifacts/17264936636) · [Build verificata](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50381016057)
+
+Accedi a GitHub per scaricare l’archivio. L’artefatto scade il 18 marzo 2027. Il pacchetto richiede Python 3.9 o successivo in `/usr/bin/python3`. L’installer è privo di firma Developer ID e di notarizzazione Apple.
+
+## Installazione e aggiornamento
+
+1. Salva il progetto e chiudi Cubase. Estrai lo ZIP e apri **Cubase-Native-RC7-Universal.pkg**. Il pacchetto installa Rack, Monitor, Balance, server MCP e driver CN6. Salva un backup della configurazione modificata in `~/.codex/backup-CN6-*`.
+2. Riavvia il client MCP e verifica che `bridge_status` riporti `1.3.0-rc7`. Riapri Cubase e carica il progetto.
+3. Controlla `transport_status`. Se Cubase non risponde, verifica che CN Transport usi **CN6 Commands** in ingresso e **CN6 Feedback** in uscita. Imposta il display primario su Misure e movimenti.
+
+SHA-256 del file .pkg estratto `62305c9217cf1a69d0137df28b869117f97811baa77d9a2a1e4b037bea4eb29d`
+
+## Etichette automatiche
+
+`rack_list` indica la fonte in `label_source`. Il nome manuale del Rack ha priorità, seguito dal nome ricevuto da Cubase, dall’alias locale e infine dalla stima audio. Per i Rack senza nome, riproduci una sezione rappresentativa per almeno otto secondi. Il rilevatore analizza il primo canale prima degli effetti e cerca due finestre consecutive concordi di quattro secondi. Il risultato può essere Kick, Bass o nessuna etichetta. Le stime duplicate vengono scartate. Verifica le stime sul progetto prima di intervenire sul mix.
 
 ## Trasporto
 - transport_status interroga Cubase e mostra i dati ricevuti, inclusi BPM, posizione primaria e secondaria, locatori, Cycle e stato di registrazione. Valori assenti indicano dati non ancora ricevuti.

@@ -9,3 +9,5 @@ Preferisci rack_list(active_rack=ID) per più slot. Per gli aggiornamenti usa ra
 Usa fabfilter_map solo su richiesta di catalogo o prima di mappare ID sconosciuti dei tre FabFilter supportati. Usa rack_batch per più Rack. project_review suggerisce i ruoli senza provare il routing. Conferma sempre i casi ambigui. Per compare_pass indica il riferimento, la chiave di progetto e il tipo di compensazione. Salva project_memory solo su richiesta. session_cost misura le risposte locali, non il conto dell’utente.
 
 Usa rack_identify per confrontare nomi univoci. rack_set_label salva solo alias MCP locali su Rack privi di nome VST3. Verifica expected, anteprima e rilettura.
+
+In RC7 controlla label_source in rack_list. La priorità è vst3, cubase, local, audio. Un ruolo audio è una stima. Con ambiguous o nomi duplicati chiedi conferma prima di modificare il mix. Non dedurre il routing dal nome.

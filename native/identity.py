@@ -12,11 +12,15 @@ def path(rt,rack):
 def decorate(rt,row):
     if row.get('label','').strip():
         row['label_source']='vst3'
+    elif str(row.get('track_name') or '').strip():
+        row.update(label=row['track_name'].strip(),label_source='cubase')
     else:
         p=path(rt,row['rack'])
         if not p.is_symlink() and p.is_file() and p.stat().st_size<=256:
             row['label']=p.read_text().strip()
         row['label_source']='local' if row.get('label') else 'none'
+    if row['label_source']=='none' and row.get('audio_role') in ('Kick','Bass'):
+        row.update(label=row['audio_role'],label_source='audio')
     return row
 
 def match(rows,monitors):
@@ -50,7 +54,7 @@ def register(server,rt):
             rows=rt.discover()
             r=next((x for x in rows if x['rack']==rack),None)
             if not r or r.get('label','')!=expected: raise ValueError('Aggiorna rack_list')
-            if r.get('label_source')=='vst3': raise ValueError('Nome VST3 prioritario')
+            if r.get('label_source') in ('vst3','cubase'): raise ValueError('Nome VST3 prioritario')
             if label and any(x['rack']!=rack and key(x.get('label',''))==key(label) for x in rows):
                 raise ValueError('Nome duplicato')
             if apply:
