@@ -13,6 +13,7 @@ jobs:
         with:
           persist-credentials: false
       - run: |
+          python3 -IB RC7/verify.py
           clang++ -std=c++17 test.cpp -o rolecheck
           ./rolecheck
           python3 -m venv env
