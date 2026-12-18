@@ -1,3 +1,4 @@
+import compact
 import json, os, re, socket, sys, time
 from typing import Literal
 from pathlib import Path
@@ -13,16 +14,17 @@ Action = Literal["play", "stop", "loop", "mute", "solo"]
 
 
 @server.tool()
-def meters(seconds: float = 1.0) -> dict[str, object]:
-    """Collect live levels, LUFS, held true peak, attack rise, dominant note estimate, reference and mono checks. -120 is floor/unavailable."""
-    return engine.summary(engine.capture(seconds))
+def meters(seconds: float = 1.0, full: bool = False) -> dict[str, object]:
+    """Live levels, LUFS, held true peak, median bands and warnings. full=true for raw telemetry. -120 is floor/unavailable."""
+    data = engine.summary(engine.capture(seconds))
+    return data if full else compact.audio(data)
 
 
 @server.tool()
 def spectrum(
-    instance_id: str, low_hz: float = 20, high_hz: float = 20000
+    instance_id: str, low_hz: float = 20, high_hz: float = 20000, full: bool = False
 ) -> dict[str, object]:
-    """Read the latest FFT, 0.5 dB per step, and available mono phase angles. Use meters first."""
+    """Peak Hz and dBFS per octave in the latest FFT. full=true for bins and phase. Use meters first."""
     if not 0 <= low_hz < high_hz <= 20000:
         raise ValueError("Invalid frequency range")
     with engine.lock:
@@ -36,6 +38,16 @@ def spectrum(
     import math
 
     offsets = range(math.ceil(low_hz / step), min(4096, int(high_hz / step) + 1))
+    if not full:
+        peaks = {}
+        for i in offsets:
+            hz = i * step
+            octave = math.floor(math.log2(hz / 20)) if hz else None
+            if octave not in peaks or p["fft"][i] > p["fft"][peaks[octave]]:
+                peaks[octave] = i
+        return dict(start=p["start"], bin_hz=step, peaks=[
+            dict(hz=round(i*step, 2), dbfs=p["fft"][i]/2-116)
+            for i in peaks.values()])
     return {
         "first_bin": offsets.start,
         "bin_hz": step,
@@ -54,11 +66,13 @@ def mix_review(
     seconds: float = 2,
     low_hz: float = 20,
     high_hz: float = 300,
+    full: bool = False,
 ) -> dict[str, object]:
     """Compare 2–12 tracks from one project. Reports strongest shared bin per pair and coincident mono phase if available. Energy overlap alone does not establish masking."""
     rows = engine.capture(seconds)
+    data = engine.summary({k: q for k, q in rows.items() if k in instance_ids})
     return {
-        **engine.summary({k: q for k, q in rows.items() if k in instance_ids}),
+        **(data if full else compact.audio(data)),
         **engine.compare(rows, instance_ids, low_hz, high_hz),
     }
 

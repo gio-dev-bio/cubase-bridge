@@ -1,6 +1,6 @@
 # Cubase Bridge
 
-## Cubase Native 1.3.0-rc2 · MCP control for macOS
+## Cubase Native 1.3.0-rc3 · MCP control for macOS
 
 [Native source](native/) · [Guida italiana](native/LEGGIMI.md) · [Configuration generator](native/control_config.py)
 
@@ -12,12 +12,21 @@ Use a local MCP client to inspect and adjust VST3 effects **inside Cubase Rack**
 | Monitor and Balance | Inspect levels, LUFS, true peak, spectrum, Mid/Side and mono compatibility during playback |
 | Full server profile | Preview Auto Mix and apply approved values with the same preview ID. A new Auto Mix apply recalculates the settings |
 
+### Compact reads in RC3
+
+- `rack_list(active_rack=ID)` collects ready slots in one MCP request. Local Rack queries run sequentially. `rack_parameters` skips bypassed slots and reports used, enabled Pro-Q 4 bands. Pro-C 2/3 summaries query core controls by name. Other effects require explicit search because Rack 0.5 has no universal active flag.
+- Pass the last `cursor` as `since` for the same query. Merge by ID, discard `removed` IDs, replace on `reset`. The process keeps 64 snapshots and caches structural metadata only for lookup. Values are read live. Targeted requests can increase local latency.
+- `meters` and `mix_review` summarize audio locally. `spectrum` returns the strongest bin per octave. Request `full=true` on these tools or `rack_parameters` for the RC2 payload. Parameter search includes inactive controls and bypassed slots.
+- With the standard RC2 user profile, run `/bin/sh native/Aggiorna.command` from the checkout to test and migrate the launcher path with a backup. Restart the client. To roll back, change CubaseNative-RC3 back to CubaseNative-RC2 in that path.
+
+Run `/usr/bin/python3 -IB native/test_compact.py` for synthetic comparisons. One EQ fixture produced 3,649 bytes for a legacy 32-row page, 329 for a single active band and 70 for an unchanged read. This measures JSON payload size, not token billing.
+
 ### Configure cubase_control
 
 1. Keep the checkout in a stable location. On macOS with Python 3.9+ at `/usr/bin/python3`, run `/usr/bin/python3 native/control_config.py` from the repository root.
 2. Review the printed block. Add it to `~/.codex/config.toml` or replace the existing `[mcp_servers.cubase_control]` section. The generator leaves the file untouched. Regenerate after moving the checkout.
 3. Use a trusted client and a project copy. Stop other Bridge clients and the Manager, restart the MCP client and open a fresh session. The generated profile enables 12 of 20 tools, including Rack writes. Remove `--control` and restart for Monitor mode. The full Auto Mix workflow requires the separate [full profile](native/LEGGIMI.md).
-4. Insert Rack on the intended channel, give it a unique label and enable **Controllo AI** for edits. Check `bridge_status` for Control and `mailbox_writable=true`. Run `rack_list`, then use the current rack ID, slot number and slot token in `rack_parameters`. Search for `Threshold` on a compressor. Page with `offset` after 32 results.
+4. Insert Rack on the intended channel, give it a unique label and enable **Controllo AI** for edits. Check `bridge_status` for Control and `mailbox_writable=true`. Run `rack_list`, then use the current rack ID, slot number and slot token in `rack_parameters`. Search for `Threshold` on a compressor. Use `full=true` and page with `offset` after 32 results.
 
 ### Make a reversible edit
 
@@ -25,7 +34,7 @@ Use `rack_edit` with `apply=false`. Supply the parameter ID, the latest normaliz
 
 **Troubleshooting.** Even parameter reads need write access to `~/Library/Application Support/CubaseBridge/Racks` for request files. Metering requires playback and local UDP port 48761. Rack control works independently of this port. Never infer the target track from slot order or a Monitor ID. Native cannot load new effects or move MixConsole faders.
 
-**Verification.** Run `/usr/bin/python3 -I -B native/test_native.py` for simulated checks. Live reads were verified on Intel with two Pro-Q 4 instances and one Pro-C 2. Live writes and Apple Silicon remain unverified for this RC.
+**Verification.** Run `/usr/bin/python3 -I -B native/test_native.py` for simulated checks. RC2 live reads were verified on Intel with two Pro-Q 4 instances and one Pro-C 2. RC3 has been tested with simulations only.
 
 ## Legacy analyzers and desktop bridge
 

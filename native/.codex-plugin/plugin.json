@@ -1,6 +1,6 @@
 {
   "name": "cubase-native",
-  "version": "1.3.0-rc2",
+  "version": "1.3.0-rc3",
   "description": "MCP stdio per Cubase Rack, Monitor e Balance",
   "mcpServers": "./.mcp.json",
   "skills": "./skills",

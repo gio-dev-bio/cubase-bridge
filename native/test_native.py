@@ -41,7 +41,7 @@ def test():
                 (d/(k+'.reply')).write_text(json.dumps(dict(nonce=q['nonce'],submitted=q.get('apply',False))))
         th=threading.Thread(target=fake,daemon=True)
         th.start()
-        s.call('rack_parameters',args)
+        s.call('rack_parameters',dict(args,full=True))
         for flag in [False,True]:
             assert s.call('rack_edit',dict(args,changes=[dict(id='1',value=.4,expected=.2)],apply=flag))['submitted']==flag
         s.call('rack_bypass',dict(args,bypass=False,apply=True))

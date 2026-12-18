@@ -1,3 +1,4 @@
+import compact
 """Private per-instance mailboxes. Discovery never loads plug-ins."""
 import json
 import os
@@ -84,14 +85,46 @@ def talk(rack, slot, token, action, **args):
 
 def register(server):
     @server.tool()
-    def rack_list()->dict:
-        """Discover Cubase Rack instances, names, live slot tokens, bypass states, sidechain and latency. Values may be up to four seconds old. No automatic association with Monitor IDs."""
-        return {'racks':discover()}
+    def rack_list(active_rack:str='')->dict:
+        """Discover rack labels and slot tokens. Pass active_rack ID to read its ready slots in one call. Never target by order."""
+        racks = discover()
+        if not active_rack:
+            return dict(racks=racks)
+        rack = next((r for r in racks if r['rack']==active_rack), None)
+        if not rack:
+            raise ValueError('Rack unavailable')
+        results = []
+        for s in rack['slots']:
+            if not s.get('ready'):
+                continue
+            row = dict(slot=s['slot'], token=s['token'], name=s['name'])
+            try:
+                row.update(rack_parameters(active_rack, s['slot'], s['token']))
+            except (ValueError, OSError, KeyError) as exc:
+                row.update(status='error', error=str(exc)[:160])
+            results.append(row)
+        return dict(rack=active_rack, label=rack.get('label',''), slots=results)
 
     @server.tool()
-    def rack_parameters(rack:str, slot:int, token:str, search:str='', offset:int=0)->dict:
-        """Read up to 32 parameters, stable IDs and normalized values by name substring or parameter ID. Offset counts results. Use the slot token from rack_list."""
-        return talk(rack,slot,token,'list',search=search[:96],offset=offset)
+    def rack_parameters(rack:str, slot:int, token:str, search:str='', offset:int=0,
+                        full:bool=False, since:str='')->dict:
+        """Active EQ bands or compressor core. Bypassed slots skipped. search includes inactive controls. since=cursor returns changes and removed IDs. full=true restores raw pages of 32."""
+        def live():
+            r = next((r for r in discover() if r['rack']==rack), None)
+            if r is None or slot not in (1,2,3) or not token or not identifier.fullmatch(token):
+                raise ValueError('Invalid Rack or slot')
+            current = r['slots'][slot-1]
+            if token != current.get('token') or not current.get('ready'):
+                raise ValueError('Refresh rack_list')
+            return current
+        def fetch(term, start):
+            return talk(rack,slot,token,'list',search=term,offset=start)
+        initial = live()
+        result = compact.read((rack,slot,token), initial, fetch, search, offset, full, since)
+        final = live()
+        if any(initial.get(k) != final.get(k) for k in ('name','bypass')):
+            raise ValueError('Slot changed during read. Refresh rack_list')
+        return result
 
     @server.tool()
     def rack_edit(rack:str, slot:int, token:str, changes:list[dict], apply:bool=False)->dict:
