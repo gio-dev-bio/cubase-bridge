@@ -1,5 +1,34 @@
 # Cubase Bridge
 
+## Cubase Native 1.3.0-rc2 · MCP control for macOS
+
+[Native source](native/) · [Guida italiana](native/LEGGIMI.md) · [Configuration generator](native/control_config.py)
+
+Use a local MCP client to inspect and adjust VST3 effects **inside Cubase Rack**. Native runs over stdio without the desktop Manager. It requires the separately installed **Bridge 0.5 VST3s** for the functions below. The older 0.3.0 download and build instructions further down cover the analyzers only. They do not install Rack.
+
+| Component | Capabilities |
+| --- | --- |
+| Rack | Discover labeled instances and slots, read parameters, preview edits, toggle bypass and restore the last slot state |
+| Monitor and Balance | Inspect levels, LUFS, true peak, spectrum, Mid/Side and mono compatibility during playback |
+| Full server profile | Preview Auto Mix and apply approved values with the same preview ID. A new Auto Mix apply recalculates the settings |
+
+### Configure cubase_control
+
+1. Keep the checkout in a stable location. On macOS with Python 3.9+ at `/usr/bin/python3`, run `/usr/bin/python3 native/control_config.py` from the repository root.
+2. Review the printed block. Add it to `~/.codex/config.toml` or replace the existing `[mcp_servers.cubase_control]` section. The generator leaves the file untouched. Regenerate after moving the checkout.
+3. Use a trusted client and a project copy. Stop other Bridge clients and the Manager, restart the MCP client and open a fresh session. The generated profile enables 12 of 20 tools, including Rack writes. Remove `--control` and restart for Monitor mode. The full Auto Mix workflow requires the separate [full profile](native/LEGGIMI.md).
+4. Insert Rack on the intended channel, give it a unique label and enable **Controllo AI** for edits. Check `bridge_status` for Control and `mailbox_writable=true`. Run `rack_list`, then use the current rack ID, slot number and slot token in `rack_parameters`. Search for `Threshold` on a compressor. Page with `offset` after 32 results.
+
+### Make a reversible edit
+
+Use `rack_edit` with `apply=false`. Supply the parameter ID, the latest normalized value as `expected` and a target between 0 and 1 as `value`. Check the displayed units in `requested_text` before applying the approved change. Read back the parameter. Bypass is separate (`rack_bypass`). Each applied edit or bypass can replace the previous `rack_undo` point. Save the project manually.
+
+**Troubleshooting.** Even parameter reads need write access to `~/Library/Application Support/CubaseBridge/Racks` for request files. Metering requires playback and local UDP port 48761. Rack control works independently of this port. Never infer the target track from slot order or a Monitor ID. Native cannot load new effects or move MixConsole faders.
+
+**Verification.** Run `/usr/bin/python3 -I -B native/test_native.py` for simulated checks. Live reads were verified on Intel with two Pro-Q 4 instances and one Pro-C 2. Live writes and Apple Silicon remain unverified for this RC.
+
+## Legacy analyzers and desktop bridge
+
 **0.3.0 · macOS Universal · VST3 · Apple Silicon & Intel**
 
 Check how kick and bass interact, then listen to what changes across the full mix. Both analyzers pass audio through unchanged. Use them independently in Cubase or connect a local MCP client for session reports and track-specific notes.

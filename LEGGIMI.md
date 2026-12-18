@@ -1,4 +1,14 @@
-# Cubase Bridge 0.3.0 · macOS Universal
+# Cubase Bridge
+
+## Cubase Native 1.3.0-rc2
+
+[Guida al controllo MCP](native/LEGGIMI.md) · [Sorgenti](native/)
+
+Con i VST3 Bridge 0.5 già installati puoi leggere e modificare gli effetti ospitati in Cubase Rack, gestire bypass e annullamento e analizzare il mix senza il Manager. Dalla radice del repository esegui `/usr/bin/python3 native/control_config.py` per generare il profilo locale con 12 strumenti. La guida spiega anche come usare il profilo completo per Auto Mix. Su Intel è stata verificata la lettura dei parametri. La scrittura su un progetto reale resta da collaudare.
+
+## Versione precedente 0.3.0 · macOS Universal
+
+Il download seguente contiene gli analizzatori della 0.3.0. Per il controllo degli effetti serve Cubase Rack 0.5 separato.
 
 Versione di sviluppo da provare su una copia del progetto. I due VST3 funzionano anche senza Python. Il pacchetto di installazione non è firmato né notarizzato da Apple. I plugin hanno firma ad hoc.
 

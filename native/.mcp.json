@@ -1,0 +1,1 @@
+{"mcpServers":{"cubase-native":{"type":"stdio","command":"sh","args":["${PLUGIN_ROOT}/launch.sh"]}}}

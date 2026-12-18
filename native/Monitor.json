@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "cubase-native": {
+      "command": "/bin/sh",
+      "args": [
+        "/Library/Application Support/CubaseNative/launch.sh"
+      ]
+    }
+  }
+}

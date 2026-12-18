@@ -1,0 +1,15 @@
+{
+  "name": "cubase-native",
+  "version": "1.3.0-rc2",
+  "description": "MCP stdio per Cubase Rack, Monitor e Balance",
+  "mcpServers": "./.mcp.json",
+  "skills": "./skills",
+  "interface": {
+    "displayName": "cubase-native",
+    "shortDescription": "Controllo dei Rack VST3 e analisi audio in Cubase via MCP.",
+    "longDescription": "Server MCP stdio per macOS. Legge i Rack VST3, analizza Monitor e Balance e gestisce le anteprime del mix. Avvio in modalit\u00e0 Monitor.",
+    "developerName": "Cubase Native",
+    "category": "Other",
+    "capabilities": []
+  }
+}
