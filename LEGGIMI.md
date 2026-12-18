@@ -1,10 +1,10 @@
 # Cubase Bridge
 
-## Cubase Native 1.3.0-rc3
+## Cubase Native 1.3.0-rc4
 
 [Guida al controllo MCP](native/LEGGIMI.md) · [Sorgenti](native/)
 
-Con i VST3 Bridge 0.5 già installati puoi leggere e modificare gli effetti ospitati in Cubase Rack, gestire bypass e annullamento e analizzare il mix senza il Manager. Dalla radice del repository esegui `/usr/bin/python3 native/control_config.py` per generare il profilo locale con 12 strumenti. La guida spiega anche come usare il profilo completo per Auto Mix. RC3 introduce risposte compatte, bande attive, aggiornamenti differenziali e analisi locale. La lettura su Intel è stata verificata con RC2. RC3 è stata provata in simulazione. La scrittura su un progetto reale resta da collaudare.
+Con i VST3 Bridge 0.5 già installati puoi leggere e modificare gli effetti ospitati in Cubase Rack, gestire bypass e annullamento e analizzare il mix senza il Manager. Dalla radice del repository esegui `/usr/bin/python3 native/control_config.py` per generare il profilo locale con 18 strumenti. La guida spiega anche come usare il profilo completo per Auto Mix. RC3 introduce risposte compatte, bande attive, aggiornamenti differenziali e analisi locale. La lettura su Intel è stata verificata con RC2. RC4 aggiunge la mappatura su richiesta di Pro-Q 4 e Pro-C 2/3, la lettura parallela dei Rack, l’analisi per progetto, i confronti PRE/POST e reference, la memoria locale e le statistiche delle chiamate. Test in simulazione. La scrittura su un progetto reale resta da collaudare.
 
 ## Versione precedente 0.3.0 · macOS Universal
 

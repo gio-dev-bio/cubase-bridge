@@ -1,7 +1,7 @@
 import sys,os,json,inspect,math
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-import engine,automix,bridge,rack_tools
+import engine,automix,bridge,rack_tools,studio,time
 from registry import server,spec,check
 os.environ['CB_MANAGED']='1'
 automix.mode={'--control':'Control','--assistant':'Assistant'}.get(sys.argv[1] if len(sys.argv)==2 else '', 'Monitor')
@@ -17,14 +17,14 @@ def cubase_live_racks():
 def bridge_status():
     """Report transport, permissions, rack count and optional audio receiver state."""
     d=rack_tools.directory
-    return dict(version='1.3.0-rc3',transport='stdio',mode=automix.mode,racks=len(rack_tools.discover()),
+    return dict(version='1.3.0-rc4',transport='stdio',mode=automix.mode,racks=len(rack_tools.discover()),
                 mailbox_exists=d.is_dir(),mailbox_writable=os.access(d,os.W_OK),listener=bool(engine.listener and engine.listener.is_alive()),
                 monitor_frames=len(automix.current()),midi=False)
 
 specs={k:spec(v) for k,v in server.tools.items()}
 specs['rack_edit']['inputSchema']['properties']['changes']=dict(type='array',minItems=1,maxItems=16,items=dict(type='object',additionalProperties=False,required=['id','expected','value'],properties={'id':dict(type='string'),**{k:dict(type='number',minimum=0,maximum=1) for k in ['expected','value']}}))
 for key,entry in specs.items():
-    edit=key in ('rack_edit','rack_bypass','rack_undo','apply_preview','set_mid_side','auto_mix','send_advice','snapshot')
+    edit=key in ('project_memory','compare_pass','rack_edit','rack_bypass','rack_undo','apply_preview','set_mid_side','auto_mix','send_advice','snapshot')
     entry['annotations']=dict(readOnlyHint=not edit,openWorldHint=False,destructiveHint=edit)
 
 def call(name,args):
@@ -51,11 +51,12 @@ def respond(m):
     if not isinstance(p,dict):return dict(base,error=dict(code=-32602,message='Invalid params'))
     if method=='initialize':
         v=p.get('protocolVersion')
-        result=dict(protocolVersion=v if v in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-06-18',capabilities={'tools':{}},serverInfo=dict(name='cubase-native',version='1.3.0-rc3'))
+        result=dict(protocolVersion=v if v in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-06-18',capabilities={'tools':{}},serverInfo=dict(name='cubase-native',version='1.3.0-rc4'))
     elif method=='ping':result={}
     elif method=='tools/list':result={'tools':list(specs.values())}
     elif method in ('resources/list','prompts/list','resources/templates/list'):result={method.split('/')[0] if 'templates' not in method else 'resourceTemplates':[]}
     elif method=='tools/call':
+        start=time.perf_counter()
         try:
             value=call(p['name'],p.get('arguments',{}))
             msg=json.dumps(value,allow_nan=False,separators=(",",":"),ensure_ascii=False)
@@ -63,6 +64,7 @@ def respond(m):
         except Exception as e:
             msg=type(e).__name__+': '+str(e)[:320]
             error=True
+        studio.record(p.get("name") if isinstance(p.get("name"),str) and p.get("name") in specs else "unknown",start,msg)
         result=dict(isError=error,content=[dict(type='text',text=msg)])
     else:return dict(base,error=dict(code=-32601,message='Method not found'))
     return dict(base,result=result)

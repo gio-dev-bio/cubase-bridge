@@ -1,6 +1,6 @@
 # Cubase Bridge
 
-## Cubase Native 1.3.0-rc3 · MCP control for macOS
+## Cubase Native 1.3.0-rc4 · MCP control for macOS
 
 [Native source](native/) · [Guida italiana](native/LEGGIMI.md) · [Configuration generator](native/control_config.py)
 
@@ -12,12 +12,25 @@ Use a local MCP client to inspect and adjust VST3 effects **inside Cubase Rack**
 | Monitor and Balance | Inspect levels, LUFS, true peak, spectrum, Mid/Side and mono compatibility during playback |
 | Full server profile | Preview Auto Mix and apply approved values with the same preview ID. A new Auto Mix apply recalculates the settings |
 
-### Compact reads in RC3
+### Studio tools in RC4
+
+| Tool | Scope |
+| --- | --- |
+| `fabfilter_map` | Explicitly scan all parameter pages of Pro-Q 4, Pro-C 2 or Pro-C 3. Cache descriptors, return count and fingerprint, or query by name/ID. Use `query="*"` with offset in steps of 24. Refresh after layout changes. Read live values separately before editing. |
+| `rack_batch` | Read 1–8 Rack IDs with up to four workers across distinct racks. |
+| `project_review` | Analyze incoming Monitor data, suggest roles from labels and flag sustained spectral overlap in aligned windows. One project at a time. Monitor cache capped at 128 instances. These are hypotheses, not routing or perceptual proof. |
+| `compare_pass` | Use pre/post on the same timeline passage, or reference/compare with monitored reference audio. RMS compensation affects reported numbers only. |
+| `project_memory` | Save, recall or diff selected compact Rack settings by a user-supplied project key. No audio or preset restoration. |
+| `session_cost` | Last 256 calls, output bytes and handler time. Output-only token count requires locally installed tiktoken and cached o200k_base. Null if unavailable. No billing data. |
+
+Use unique project keys. Saving replaces the corresponding JSON under `~/Library/Application Support/CubaseBridge/NativeStudio`. See [workflow and limitations](native/LEGGIMI.md). Run `/usr/bin/python3 -IB native/test_studio.py` for synthetic checks. Live validation is pending for all three FabFilter versions.
+
+### Compact reads since RC3
 
 - `rack_list(active_rack=ID)` collects ready slots in one MCP request. Local Rack queries run sequentially. `rack_parameters` skips bypassed slots and reports used, enabled Pro-Q 4 bands. Pro-C 2/3 summaries query core controls by name. Other effects require explicit search because Rack 0.5 has no universal active flag.
 - Pass the last `cursor` as `since` for the same query. Merge by ID, discard `removed` IDs, replace on `reset`. The process keeps 64 snapshots and caches structural metadata only for lookup. Values are read live. Targeted requests can increase local latency.
 - `meters` and `mix_review` summarize audio locally. `spectrum` returns the strongest bin per octave. Request `full=true` on these tools or `rack_parameters` for the RC2 payload. Parameter search includes inactive controls and bypassed slots.
-- With the standard RC2 user profile, run `/bin/sh native/Aggiorna.command` from the checkout to test and migrate the launcher path with a backup. Restart the client. To roll back, change CubaseNative-RC3 back to CubaseNative-RC2 in that path.
+- From a standard RC2 or RC3 profile run `/bin/sh native/Aggiorna.command` and restart the client. The installer preserves the old server and backs up the config. Restore the cubase_control section from that backup to roll back.
 
 Run `/usr/bin/python3 -IB native/test_compact.py` for synthetic comparisons. One EQ fixture produced 3,649 bytes for a legacy 32-row page, 329 for a single active band and 70 for an unchanged read. This measures JSON payload size, not token billing.
 
@@ -25,7 +38,7 @@ Run `/usr/bin/python3 -IB native/test_compact.py` for synthetic comparisons. One
 
 1. Keep the checkout in a stable location. On macOS with Python 3.9+ at `/usr/bin/python3`, run `/usr/bin/python3 native/control_config.py` from the repository root.
 2. Review the printed block. Add it to `~/.codex/config.toml` or replace the existing `[mcp_servers.cubase_control]` section. The generator leaves the file untouched. Regenerate after moving the checkout.
-3. Use a trusted client and a project copy. Stop other Bridge clients and the Manager, restart the MCP client and open a fresh session. The generated profile enables 12 of 20 tools, including Rack writes. Remove `--control` and restart for Monitor mode. The full Auto Mix workflow requires the separate [full profile](native/LEGGIMI.md).
+3. Use a trusted client and a project copy. Stop other Bridge clients and the Manager, restart the MCP client and open a fresh session. The generated profile enables 18 of 26 tools, including Rack writes. Remove `--control` and restart for Monitor mode. The full Auto Mix workflow requires the separate [full profile](native/LEGGIMI.md).
 4. Insert Rack on the intended channel, give it a unique label and enable **Controllo AI** for edits. Check `bridge_status` for Control and `mailbox_writable=true`. Run `rack_list`, then use the current rack ID, slot number and slot token in `rack_parameters`. Search for `Threshold` on a compressor. Use `full=true` and page with `offset` after 32 results.
 
 ### Make a reversible edit
@@ -34,7 +47,7 @@ Use `rack_edit` with `apply=false`. Supply the parameter ID, the latest normaliz
 
 **Troubleshooting.** Even parameter reads need write access to `~/Library/Application Support/CubaseBridge/Racks` for request files. Metering requires playback and local UDP port 48761. Rack control works independently of this port. Never infer the target track from slot order or a Monitor ID. Native cannot load new effects or move MixConsole faders.
 
-**Verification.** Run `/usr/bin/python3 -I -B native/test_native.py` for simulated checks. RC2 live reads were verified on Intel with two Pro-Q 4 instances and one Pro-C 2. RC3 has been tested with simulations only.
+**Verification.** Run `/usr/bin/python3 -I -B native/test_native.py` for simulated checks. RC2 live reads were verified on Intel with two Pro-Q 4 instances and one Pro-C 2. RC4 has been tested with simulations only.
 
 ## Legacy analyzers and desktop bridge
 

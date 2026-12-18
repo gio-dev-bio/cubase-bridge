@@ -1,12 +1,25 @@
-# Cubase Native 1.3.0 RC3 per macOS
+# Cubase Native 1.3.0 RC4 per macOS
 
-Server MCP autonomo per i VST3 Cubase Bridge 0.5. Richiede Python 3.9 o successivo in /usr/bin/python3. Nessun pacchetto pip. Testato su Intel con Python 3.9.6. Apple Silicon da verificare. Non sostituisce i VST3 e non aggiorna la finestra del Manager.
+Server MCP autonomo per i VST3 Cubase Bridge 0.5. Richiede Python 3.9 o successivo in /usr/bin/python3. Nessun pacchetto pip. RC4 verificata in simulazione. Apple Silicon da verificare. Non sostituisce i VST3 e non aggiorna la finestra del Manager.
 
-Lo ZIP RC3 include il server. Importalo direttamente come plugin senza reinstallare il PKG. Le istruzioni per la configurazione manuale del PKG riguardano il server RC1 separato.
+Lo ZIP RC4 include il server. Importalo direttamente come plugin senza reinstallare il PKG. Le istruzioni per la configurazione manuale del PKG riguardano il server RC1 separato.
 
-## Aggiornamento dalla RC2 e risposte compatte
+## Installazione RC4
 
-Dopo aver estratto lo ZIP, esegui `/bin/sh Aggiorna.command` dalla cartella estratta. Solo per il profilo cubase_control già configurato con CubaseNative-RC2 nella cartella Application Support dell’utente. Lo script verifica i test, conserva RC2 e una copia del file TOML e cambia il solo percorso del launcher nel profilo. Riavvia il client e controlla la versione con bridge_status. Per il ripristino rimetti CubaseNative-RC2 al posto di CubaseNative-RC3 nel percorso e riavvia.
+Per il profilo cubase_control standard RC2 o RC3 esegui `/bin/sh Aggiorna.command` dalla cartella estratta. Lo script esegue i test, installa CubaseNative-RC4 accanto alla precedente versione e aggiorna percorso e lista strumenti del profilo. Conserva la versione precedente e un backup config.pre-rc4-* in ~/.codex. Per tornare indietro ripristina la sezione cubase_control dal backup. Dopo l’aggiornamento riavvia il client e controlla bridge_status. L’importazione del solo plugin in Monitor non aggiorna il profilo Control.
+
+## Strumenti RC4
+
+1. Apri un progetto per volta. Controlla rack_list e identifica le tracce con etichette univoche. fabfilter_map richiede rack, slot e token correnti. Accetta solo Pro-Q 4, Pro-C 2 e Pro-C 3. La prima scansione esplicita legge tutte le pagine del Rack anche in bypass e scarta i valori. Restituisce numero e firma del catalogo. Con query="*" e offset a passi di 24 ottieni ID, nomi, unità, passi e automazione se esposti. Per singoli controlli usa query mirata. Cache di 32 cataloghi per sessione, refresh=true dopo variazioni strutturali. Per le modifiche usa sempre dati freschi da rack_parameters e l’anteprima. Le scale dipendono dall’istanza. Una scansione non certifica l’esito di una scrittura.
+2. rack_batch accetta 1–8 ID distinti e usa fino a quattro letture parallele di Rack diversi. Le scritture seguono il percorso precedente. Gli slot di uno stesso Rack vengono interrogati in sequenza.
+3. project_review acquisisce da 0,3 a 5 secondi dai Monitor che inviano dati, con un massimo di 128 istanze in cache. Ripeti lo stesso loop per le pagine successive. I ruoli suggeriti derivano dalle etichette e vanno verificati. Le coppie escludono Master e Mix. Possibile mascheramento se in almeno metà delle finestre coincidenti (minimo due) entrambi superano −55 dB nella banda con scarto massimo di 9 dB e RMS oltre −70 dB. Sono euristiche. Senza tempo o bande adeguati il confronto è incompleto.
+4. compare_pass richiede chiave project scelta dall’utente, instance_id e action. Salva pre e poi post sullo stesso loop e Monitor. Servono almeno due posizioni comuni e metà della cattura più lunga. Per una reference legittimamente disponibile, riproducila attraverso un Monitor e usa reference, poi compare sulla traccia da confrontare. Vengono salvate soltanto misure. Gli scarti per banda sono corrente meno base dopo compensazione RMS numerica. Nessun effetto su ascolto o fader.
+5. project_memory usa una chiave diversa per progetto e una lista di ID Rack. save sostituisce lo snapshot compatto precedente, recall mostra un Rack alla volta con offset, diff elenca le differenze. Non salva preset completi e non richiama valori nel progetto. I dati persistono in ~/Library/Application Support/CubaseBridge/NativeStudio. Per rimuoverli a server chiuso elimina i JSON interessati. Usa la stessa chiave per riaprire il confronto.
+6. session_cost aggrega le ultime 256 chiamate per strumento, in byte UTF-8 del testo in uscita e millisecondi di elaborazione inclusa l’acquisizione. Se l’interprete isolato dispone di tiktoken e del vocabolario locale o200k_base, conta anche i token di quel testo. In caso contrario restituisce null. Non misura il contesto completo o la fatturazione.
+
+Esegui anche `/usr/bin/python3 -IB test_studio.py`. I test usano dati simulati.
+
+## Risposte compatte
 
 - Per più slot usa rack_list con active_rack pari all’ID verificato. Il server esegue le interrogazioni locali in sequenza. Non è una fotografia simultanea. Controlla gli errori dei singoli slot.
 - rack_parameters ignora gli slot in bypass. Pro-Q 4 verifica Used ed Enabled delle 24 bande e riassume forma, frequenza, gain, Q, pendenza e posizione quando esposti. Per Pro-C 2/3 legge controlli principali per nome, escludendo Release manuale se Auto Release è attivo. Il protocollo 0.5 non fornisce un flag universale di attività dei singoli parametri. Per plugin sconosciuti richiede una ricerca esplicita. Le letture mirate possono richiedere più scambi locali.
@@ -14,20 +27,20 @@ Dopo aver estratto lo ZIP, esegui `/bin/sh Aggiorna.command` dalla cartella estr
 - Riutilizza cursor come since nella stessa query. Unchanged indica assenza di variazioni, removed elenca gli ID usciti dal riepilogo. Con reset sostituisci tutto. La memoria del server mantiene fino a 64 istantanee e 2048 descrizioni strutturali. Ogni lettura ricontrolla i valori live.
 - meters e mix_review riassumono livelli, correlazione, bande e avvisi. spectrum restituisce il massimo per ottava. Usa full=true per i dettagli e la fase. Le risposte compatte cambiano lo schema rispetto a RC2.
 
-Test simulati con `/usr/bin/python3 -IB test_compact.py`. I byte misurano il JSON delle risposte, non i token né il traffico locale. RC3 da verificare su Cubase reale.
+Test simulati con `/usr/bin/python3 -IB test_compact.py`. I byte misurano il JSON delle risposte, non i token né il traffico locale. RC4 da verificare su Cubase reale.
 
 ## Profilo cubase_control per il checkout Git
 
 Dalla radice del repository esegui `/usr/bin/python3 native/control_config.py`. Copia il blocco generato in `~/.codex/config.toml`, sostituendo solo l'eventuale sezione omonima. Il comando stampa il percorso assoluto del launcher e lascia intatte le impostazioni. Rigenera il blocco se sposti la cartella. Riavvia il client e apri una sessione nuova. Usa un solo server per progetto.
 
-Questo profilo espone 12 strumenti dei 20 disponibili e abilita Control per tutta la sessione. Per tornare in sola lettura rimuovi `--control` dagli argomenti e riavvia. I comandi Auto Mix e apply_preview richiedono il profilo completo. I percorsi JSON sotto indicano l'installazione di sistema del PKG, da adattare al checkout. Esegui il test dalla cartella native.
+Questo profilo espone 18 strumenti dei 26 disponibili e abilita Control per tutta la sessione. Per tornare in sola lettura rimuovi `--control` dagli argomenti e riavvia. I comandi Auto Mix e apply_preview richiedono il profilo completo. I percorsi JSON sotto indicano l'installazione di sistema del PKG, da adattare al checkout. Esegui il test dalla cartella native.
 
 ## Installazione alternativa
 
 1. Conserva una copia del progetto. Arresta il server del Manager 0.5 per liberare la porta di telemetria. Per i soli Rack la porta non serve. Evita altri client che scrivono sugli stessi slot.
 2. Installa il PKG locale non firmato solo se ne hai verificato la provenienza. In alternativa usa la cartella estratta dallo ZIP e sostituisci il percorso di launch.sh nei JSON con quello assoluto effettivo. Non disattivare le protezioni di macOS.
 3. In un client MCP locale che supporta stdio registra la voce cubase-native di Monitor.json nella sezione mcpServers. Conserva tutte le altre voci. Il pacchetto non modifica la configurazione del client. Disattiva la vecchia registrazione cubase-bridge nel client durante la prova. Riavvia il client e apri una sessione nuova. Per i client che supportano il formato plugin dello ZIP sono inclusi anche manifest e .mcp.json in modalità Monitor.
-4. Chiedi bridge_status, tools/list e rack_list. Il nome server atteso è cubase-native, versione 1.3.0-rc3, con 20 strumenti. In Cubase apri il progetto e verifica che le istanze siano attive. Usa etichette univoche per identificare kick e tom. Non associare gli ID per ordine.
+4. Chiedi bridge_status, tools/list e rack_list. Il nome server atteso è cubase-native, versione 1.3.0-rc4, con 26 strumenti. In Cubase apri il progetto e verifica che le istanze siano attive. Usa etichette univoche per identificare kick e tom. Non associare gli ID per ordine.
 5. Per modificare l'audio usa al posto di Monitor.json la configurazione Control.json. L'opzione --control autorizza il processo per tutta la sessione, indipendentemente dal Manager. Solo un client fidato su una copia del progetto. Il Rack richiede anche Controllo AI attivo. I comandi sui Monitor agiscono per ruolo, un solo progetto e un solo bus per ruolo. Per revocare arresta il processo e ripristina la configurazione Monitor. --assistant consente anche note.
 
 ## Accesso ed errori

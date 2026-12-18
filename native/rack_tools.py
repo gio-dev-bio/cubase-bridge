@@ -13,6 +13,8 @@ import automix
 import engine
 
 directory = engine.folder / 'Racks'
+from weakref import WeakValueDictionary
+locks = WeakValueDictionary()
 guard = threading.Lock()
 identifier = re.compile(r'[a-f0-9]{32}')
 
@@ -38,6 +40,8 @@ def talk(rack, slot, token, action, **args):
     if not identifier.fullmatch(rack) or not identifier.fullmatch(token) or slot not in (1, 2, 3):
         raise ValueError('Identificatore di rack o slot non valido')
     with guard:
+        lock = locks.setdefault(rack, threading.Lock())
+    with lock:
         current = next((r for r in discover() if r['rack']==rack), None)
         if current is None or current['slots'][slot-1].get('token') != token:
             raise ValueError('Rack o slot cambiato. Aggiorna con rack_list.')

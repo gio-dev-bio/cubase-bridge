@@ -5,7 +5,8 @@ from pathlib import Path
 TOOLS = [
     "bridge_status", "rack_list", "rack_parameters", "rack_edit",
     "rack_bypass", "rack_undo", "meters", "spectrum", "mix_review",
-    "master_check", "mid_side", "mix_state",
+    "project_review", "rack_batch", "fabfilter_map", "session_cost",
+    "compare_pass", "project_memory", "master_check", "mid_side", "mix_state",
 ]
 
 

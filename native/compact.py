@@ -3,6 +3,8 @@ from collections import OrderedDict
 from functools import lru_cache
 import re
 import secrets
+from threading import Lock
+history_lock = Lock()
 
 history = OrderedDict()
 core = ('style', 'threshold', 'ratio', 'knee', 'range', 'attack', 'auto release',
@@ -20,6 +22,11 @@ def describe(identity, pid, name):
 
 
 def project(key, rows, status, since, **info):
+    with history_lock:
+        return _project(key, rows, status, since, **info)
+
+
+def _project(key, rows, status, since, **info):
     current = {row['id']: row for row in rows}
     if len(current) != len(rows):
         raise ValueError('Duplicate parameter IDs')
@@ -102,7 +109,12 @@ def read(identity, slot, fetch, search='', offset=0, full=False, since=''):
             fields = {desc(p)[1]: p for p in band}
             if any(fields.get(k, {}).get('value') != 1 for k in ['used', 'enabled']):
                 raise ValueError('Band changed during capture. Retry')
-            for k in ('shape', 'frequency', 'gain', 'q', 'slope', 'stereo placement'):
+            summary = ['shape', 'frequency', 'gain', 'q', 'slope', 'stereo placement',
+                       'stereo mode', 'channel mode', 'processing mode']
+            for gate, prefix in [('dynamic enabled','dynamic '), ('spectral enabled','spectral ')]:
+                if fields.get(gate, {}).get('value') == 1:
+                    summary.extend(k for k in fields if k.startswith(prefix))
+            for k in dict.fromkeys(summary):
                 if k in fields:
                     output.append(slim(fields[k]))
         return project(key, output, 'active_bands', since, bands=sorted(active))

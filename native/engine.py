@@ -90,7 +90,7 @@ def receive(sock):
                     if now - cache[k][-1][0] > 15:
                         del cache[k]
                         stamps.pop(k, None)
-                if key not in cache and len(cache) >= 64:
+                if key not in cache and len(cache) >= 128:
                     continue
                 q = cache.setdefault(key, deque(maxlen=256))
                 if q and (q[-1][1]["bus"] != p["bus"] or q[-1][1]["rate"] != p["rate"]):
