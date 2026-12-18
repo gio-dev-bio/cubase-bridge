@@ -6,6 +6,29 @@ The MCP client starts Cubase Native locally. Use Cubase Rack to control effects,
 
 [Native source](native/) · [Guida italiana](native/LEGGIMI.md) · [Configuration generator](native/control_config.py)
 
+## Where does Cubase Native run?
+
+```mermaid
+flowchart TD
+    A["ChatGPT · Cloud AI"]
+    subgraph Mac["On your Mac"]
+        B["ChatGPT Desktop · Mac"]
+        C["Cubase Native · Local MCP server"]
+        D["Cubase Rack VST3"]
+        E["Cubase Monitor VST3"]
+        F["Cubase Balance VST3"]
+        G["Pro-Q 4 / Pro-C 2 / Pro-C 3"]
+        B <-->|MCP stdio| C
+        C <--> D
+        E -->|Local UDP| C
+        F -->|Local UDP| C
+        D <--> G
+    end
+    A <--> B
+```
+
+The MCP server and plug-ins run on your Mac. The cloud model receives the requested measurements and plug-in parameters. The audio stream stays in Cubase.
+
 ## Current architecture
 
 ![The MCP client uses stdio. Native exchanges commands and replies with Rack through local files and receives UDP measurements from Monitor and Balance.](docs/native-rc4.svg)

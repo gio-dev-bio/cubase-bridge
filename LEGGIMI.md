@@ -4,6 +4,29 @@
 
 Il client MCP avvia Cubase Native sul Mac. Per controllare gli effetti usa Cubase Rack. Per le misure audio usa Cubase Monitor sulle tracce e Cubase Balance su Stereo Out. I VST3 0.5 si installano separatamente. Il vecchio Manager desktop deve restare chiuso.
 
+## Dove gira Cubase Native?
+
+```mermaid
+flowchart TD
+    A["ChatGPT · AI nel cloud"]
+    subgraph Mac["Sul tuo Mac"]
+        B["ChatGPT Desktop · Mac"]
+        C["Cubase Native · Server MCP locale"]
+        D["Cubase Rack VST3"]
+        E["Cubase Monitor VST3"]
+        F["Cubase Balance VST3"]
+        G["Pro-Q 4 / Pro-C 2 / Pro-C 3"]
+        B <-->|MCP stdio| C
+        C <--> D
+        E -->|UDP locale| C
+        F -->|UDP locale| C
+        D <--> G
+    end
+    A <--> B
+```
+
+Il server MCP e i plugin elaborano i dati sul Mac. Il modello nel cloud riceve i risultati delle misure e i parametri richiesti. Il flusso audio resta in Cubase.
+
 ## Architettura attuale
 
 ![Il client comunica con Native via stdio. Native scambia comandi e risposte con Rack tramite file locali e riceve misure UDP da Monitor e Balance.](docs/native-rc4-it.svg)
