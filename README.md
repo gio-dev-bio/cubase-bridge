@@ -1,10 +1,14 @@
-# Cubase Bridge
+# Cubase Native
 
-## Cubase Native 1.3.0-rc4 · MCP control for macOS
+**1.3.0 RC4 · macOS · MCP**
+
+The MCP client starts Cubase Native locally. Use Cubase Rack to control effects, Cubase Monitor on tracks and groups, and Cubase Balance on Stereo Out. Install the 0.5 VST3s separately. Keep the old desktop Manager closed.
 
 [Native source](native/) · [Guida italiana](native/LEGGIMI.md) · [Configuration generator](native/control_config.py)
 
-Use a local MCP client to inspect and adjust VST3 effects **inside Cubase Rack**. Native runs over stdio without the desktop Manager. It requires the separately installed **Bridge 0.5 VST3s** for the functions below. The older 0.3.0 download and build instructions further down cover the analyzers only. They do not install Rack.
+## Current architecture
+
+![The MCP client uses stdio. Native exchanges commands and replies with Rack through local files and receives UDP measurements from Monitor and Balance.](docs/native-rc4.svg)
 
 | Component | Capabilities |
 | --- | --- |
@@ -38,7 +42,7 @@ Run `/usr/bin/python3 -IB native/test_compact.py` for synthetic comparisons. One
 
 1. Keep the checkout in a stable location. On macOS with Python 3.9+ at `/usr/bin/python3`, run `/usr/bin/python3 native/control_config.py` from the repository root.
 2. Review the printed block. Add it to `~/.codex/config.toml` or replace the existing `[mcp_servers.cubase_control]` section. The generator leaves the file untouched. Regenerate after moving the checkout.
-3. Use a trusted client and a project copy. Stop other Bridge clients and the Manager, restart the MCP client and open a fresh session. The generated profile enables 18 of 26 tools, including Rack writes. Remove `--control` and restart for Monitor mode. The full Auto Mix workflow requires the separate [full profile](native/LEGGIMI.md).
+3. Use a trusted client and a project copy. Stop other clients using the same Rack or UDP port, restart the MCP client and open a fresh session. The generated profile enables 18 of 26 tools, including Rack writes. Remove `--control` and restart for Monitor mode. The full Auto Mix workflow requires the separate [full profile](native/LEGGIMI.md).
 4. Insert Rack on the intended channel, give it a unique label and enable **Controllo AI** for edits. Check `bridge_status` for Control and `mailbox_writable=true`. Run `rack_list`, then use the current rack ID, slot number and slot token in `rack_parameters`. Search for `Threshold` on a compressor. Use `full=true` and page with `offset` after 32 results.
 
 ### Make a reversible edit
@@ -49,7 +53,17 @@ Use `rack_edit` with `apply=false`. Supply the parameter ID, the latest normaliz
 
 **Verification.** Run `/usr/bin/python3 -I -B native/test_native.py` for simulated checks. RC2 live reads were verified on Intel with two Pro-Q 4 instances and one Pro-C 2. RC4 has been tested with simulations only.
 
-## Legacy analyzers and desktop bridge
+Independent project by [gio-dev-bio](https://github.com/gio-dev-bio). Unaffiliated with Steinberg. No project license has been selected. Review dependency licenses before redistributing binaries.
+
+---
+
+## ⚠️ Obsolete architecture — Cubase Bridge 0.3.0
+
+> [!WARNING]
+> **Obsolete version.** The desktop bridge and setup below are archived for historical reference. For RC4 use the [current setup](#configure-cubase_control). The 0.5 VST3s are still in use.
+
+<details>
+<summary>Show obsolete 0.3.0 instructions</summary>
 
 **0.3.0 · macOS Universal · VST3 · Apple Silicon & Intel**
 
@@ -65,9 +79,7 @@ Check how kick and bass interact, then listen to what changes across the full mi
 
 **Start with three inserts.** Add Monitor to Kick and Bass, then Balance to Stereo Out. Play a drop. Compare the two tracks once they align, then check the master in stereo and mono. No Python setup is needed for either plug-in display.
 
-![Two Cubase Monitor instances compare bass and kick in the DAW. Meter readings travel to a local bridge and an MCP client. A note returns to the selected instance.](docs/signal-flow.svg)
 
-*Signal flow for a kick and bass comparison. The curves are illustrative.*
 
 ## Cubase Balance · master insert
 
@@ -230,6 +242,8 @@ On macOS with Xcode Command Line Tools and Python 3.12, run `bash Installa.comma
 
 CI checks synthetic DSP signals, MCP communication and simulated MIDI output. It does not test a live Cubase session.
 
----
+</details>
 
-Independent project by [gio-dev-bio](https://github.com/gio-dev-bio). Unaffiliated with Steinberg. No project license has been selected. Review dependency licenses before redistributing binaries.
+### Historical diagram · OBSOLETE VERSION
+
+![Obsolete Cubase Bridge 0.3.0 signal flow](docs/signal-flow.svg)

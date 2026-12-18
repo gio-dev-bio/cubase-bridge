@@ -1,14 +1,26 @@
-# Cubase Bridge
+# Cubase Native
 
-## Cubase Native 1.3.0-rc4
+**1.3.0 RC4 · macOS · MCP**
 
-[Guida al controllo MCP](native/LEGGIMI.md) · [Sorgenti](native/)
+Il client MCP avvia Cubase Native sul Mac. Per controllare gli effetti usa Cubase Rack. Per le misure audio usa Cubase Monitor sulle tracce e Cubase Balance su Stereo Out. I VST3 0.5 si installano separatamente. Il vecchio Manager desktop deve restare chiuso.
 
-Con i VST3 Bridge 0.5 già installati puoi leggere e modificare gli effetti ospitati in Cubase Rack, gestire bypass e annullamento e analizzare il mix senza il Manager. Dalla radice del repository esegui `/usr/bin/python3 native/control_config.py` per generare il profilo locale con 18 strumenti. La guida spiega anche come usare il profilo completo per Auto Mix. RC3 introduce risposte compatte, bande attive, aggiornamenti differenziali e analisi locale. La lettura su Intel è stata verificata con RC2. RC4 aggiunge la mappatura su richiesta di Pro-Q 4 e Pro-C 2/3, la lettura parallela dei Rack, l’analisi per progetto, i confronti PRE/POST e reference, la memoria locale e le statistiche delle chiamate. Test in simulazione. La scrittura su un progetto reale resta da collaudare.
+## Architettura attuale
 
-## Versione precedente 0.3.0 · macOS Universal
+![Il client comunica con Native via stdio. Native scambia comandi e risposte con Rack tramite file locali e riceve misure UDP da Monitor e Balance.](docs/native-rc4-it.svg)
 
-Il download seguente contiene gli analizzatori della 0.3.0. Per il controllo degli effetti serve Cubase Rack 0.5 separato.
+[Installazione e guida operativa](native/LEGGIMI.md) · [Sorgenti](native/)
+
+Dalla radice del repository esegui `/usr/bin/python3 native/control_config.py` per generare il profilo locale con 18 strumenti. La guida spiega anche come usare il profilo completo per Auto Mix. RC3 introduce risposte compatte, bande attive, aggiornamenti differenziali e analisi locale. La lettura su Intel è stata verificata con RC2. RC4 aggiunge la mappatura su richiesta di Pro-Q 4 e Pro-C 2/3, la lettura parallela dei Rack, l’analisi per progetto, i confronti PRE/POST e reference, la memoria locale e le statistiche delle chiamate. Test in simulazione. La scrittura su un progetto reale resta da collaudare.
+
+---
+
+## ⚠️ Architettura obsoleta — Cubase Bridge 0.3.0
+
+> [!WARNING]
+> **Versione obsoleta.** Il vecchio server desktop e le istruzioni qui sotto sono conservati per riferimento storico. Per la RC4 segui la [guida attuale](native/LEGGIMI.md). I VST3 0.5 restano in uso.
+
+<details>
+<summary>Mostra le istruzioni obsolete della versione 0.3.0</summary>
 
 Versione di sviluppo da provare su una copia del progetto. I due VST3 funzionano anche senza Python. Il pacchetto di installazione non è firmato né notarizzato da Apple. I plugin hanno firma ad hoc.
 
@@ -32,3 +44,9 @@ Il pacchetto 0.2.0 contiene solo Monitor. Per 0.3.0 usare la versione corrispond
 Sul master posizionare Cubase Balance come ultimo insert. Riprodurre la sola reference per 10 secondi attivi con Learn reference, evitando una doppia elaborazione. Tornare al mix e premere Reset meters. Confrontare sezioni simili. Le dieci bande sono normalizzate per energia, con tolleranza predefinita ±3 dB. Dopo un salto o un loop la loudness integrata riparte. I picchi ai confini possono sfuggire. Verificare sempre con un meter validato.
 
 Il bridge aggiunge spectrum, mix_review, trend, key_candidates, snapshot, mapped_control e measure_change. Consultare README.md per il mapping. I controlli estesi sono disabilitati salvo CUBASE_BRIDGE_WRITE=1. La destinazione MIDI dipende dalle assegnazioni di Cubase e non viene selezionata tramite ID.
+
+</details>
+
+### Diagramma storico · VERSIONE OBSOLETA
+
+![Vecchia architettura Cubase Bridge 0.3.0, obsoleta](docs/signal-flow.svg)
