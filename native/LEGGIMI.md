@@ -1,3 +1,28 @@
+# Cubase Native 1.3.0 RC6 per macOS
+
+## Installazione da Control RC5
+1. Salva il progetto. Estrai la cartella e avvia Aggiorna.command. In alternativa, dalla cartella estratta esegui /bin/sh Aggiorna.command. Il programma prova il server e il driver in simulazione, copia i moduli in ~/Library/Application Support/CubaseNative-RC6 e il driver in ~/Documents/Steinberg/Cubase/MIDI Remote/Driver Scripts/Local/CN/Transport. Aggiorna soltanto il profilo cubase_control e conserva il backup config.pre-rc6-* in ~/.codex.
+2. Riavvia il client MCP e richiama bridge_status per avviare Control. Verifica versione, midi e midi_error. Poi riapri Cubase 16 oppure ricarica gli script MIDI Remote. Se necessario associa manualmente ingresso CN6 Commands e uscita CN6 Feedback al driver CN Transport. Non usare queste porte per registrare note o per il MIDI Thru.
+3. Usa un progetto di prova, con tempo primario in Misure e movimenti. Verifica transport_status. midi=true indica solo che le porte sono aperte. Se manca la risposta verifica le porte e l'attivazione dello script. In caso di errore CoreMIDI le funzioni Rack restano indipendenti.
+4. Per tornare alla RC5 ripristina la sezione cubase_control dal backup e disattiva il driver CN Transport. Riavvia il client.
+
+## Trasporto
+- transport_status interroga Cubase e mostra i dati ricevuti, inclusi BPM, posizione primaria e secondaria, locatori, Cycle e stato di registrazione. Valori assenti indicano dati non ancora ricevuti.
+- transport_play e transport_stop seguono il trasporto del progetto. transport_pause riposiziona il cursore sulla posizione musicale campionata prima dello stop. La precisione dipende dalla frequenza di aggiornamento di MIDI Remote.
+- transport_locate richiede il trasporto fermo. Esempio: bar=17, beat=1, sixteenth=1, tick=0. transport_loop con enabled=true o false usa i locatori esistenti.
+- transport_analyze con bars=8 oppure 16 parte da fermo. start_bar=0 usa l'inizio della battuta corrente. Con start_bar=17 e bars=8 il driver richiede lo stop all'arrivo alla battuta 25. La lettura avviene a intervalli, senza precisione al campione. Non spostare il cursore durante l'analisi. Cycle viene temporaneamente disattivato e ripristinato a fine passaggio. La posizione finale dipende dalle preferenze di Stop.
+- Leggi analysis in transport_status fino al completamento. Sono disponibili picco, RMS mediano, True Peak se ricevuto e numero di frame per Monitor. Non vengono registrati file audio. Il riepilogo resta in memoria fino al prossimo passaggio o riavvio. Verifica signal, warnings e stato. transport_stop annulla. Limite 120 secondi. Il driver richiede lo stop se non riceve conferme per 4 secondi durante il passaggio. Se si chiude il client controlla manualmente Stop e Cycle.
+- Collaudo eseguito in simulazione. Verificare su Cubase prima di lavorare sul progetto definitivo. Il profilo Control aggiornato offre 27 strumenti.
+
+## Documentazione delle versioni precedenti
+# Cubase Native 1.3.0 RC5
+
+Con il profilo cubase_control RC4 già configurato, estrai lo ZIP, apri Terminale nella cartella estratta ed esegui /bin/sh Aggiorna.command. Riavvia il client. Controlla bridge_status e rack_identify. Lo script salva un backup config.pre-rc5-* in ~/.codex e installa una copia stabile in ~/Library/Application Support/CubaseNative-RC5. Per tornare indietro ripristina la sezione cubase_control dal backup.
+
+rack_identify confronta i nomi dei Rack e dei Monitor attivi. Usa un progetto aperto alla volta. Un nome univoco non dimostra il routing audio. Per un Rack senza nome usa rack_set_label con rack, expected, label e apply=false, verifica l'anteprima, poi apply=true in Control con Rack armato. Usa label vuota per cancellare l'alias. Gli alias locali sono associati all'ID Rack e rimangono in CubaseBridge/NativeLabels. Controllali nelle copie dei progetti. I nomi VST3 hanno precedenza. Non cambia la GUI di Cubase. Il profilo aggiornato espone 20 strumenti. Non include il trasporto.
+
+## Note precedenti RC4
+
 # Cubase Native 1.3.0 RC4 per macOS
 
 Server MCP autonomo per i VST3 Cubase Bridge 0.5. Richiede Python 3.9 o successivo in /usr/bin/python3. Nessun pacchetto pip. RC4 verificata in simulazione. Apple Silicon da verificare. Non sostituisce i VST3 e non aggiorna la finestra del Manager.

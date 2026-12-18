@@ -6,7 +6,14 @@ from registry import server,spec,check
 os.environ['CB_MANAGED']='1'
 automix.mode={'--control':'Control','--assistant':'Assistant'}.get(sys.argv[1] if len(sys.argv)==2 else '', 'Monitor')
 rack_tools.register(server)
+import identity
+identity.register(server,rack_tools)
 automix.register(server)
+import transport
+transport.register(server)
+def transport_write(k):
+    return k.startswith('transport_') and k!='transport_status'
+
 
 @server.tool()
 def cubase_live_racks():
@@ -17,14 +24,14 @@ def cubase_live_racks():
 def bridge_status():
     """Report transport, permissions, rack count and optional audio receiver state."""
     d=rack_tools.directory
-    return dict(version='1.3.0-rc4',transport='stdio',mode=automix.mode,racks=len(rack_tools.discover()),
+    return dict(version='1.3.0-rc6',transport='stdio',mode=automix.mode,racks=len(rack_tools.discover()),
                 mailbox_exists=d.is_dir(),mailbox_writable=os.access(d,os.W_OK),listener=bool(engine.listener and engine.listener.is_alive()),
-                monitor_frames=len(automix.current()),midi=False)
+                monitor_frames=len(automix.current()),midi=transport.link is not None,midi_error=transport.error)
 
 specs={k:spec(v) for k,v in server.tools.items()}
 specs['rack_edit']['inputSchema']['properties']['changes']=dict(type='array',minItems=1,maxItems=16,items=dict(type='object',additionalProperties=False,required=['id','expected','value'],properties={'id':dict(type='string'),**{k:dict(type='number',minimum=0,maximum=1) for k in ['expected','value']}}))
 for key,entry in specs.items():
-    edit=key in ('project_memory','compare_pass','rack_edit','rack_bypass','rack_undo','apply_preview','set_mid_side','auto_mix','send_advice','snapshot')
+    edit=transport_write(key) or key in ('project_memory','compare_pass','rack_set_label','rack_edit','rack_bypass','rack_undo','apply_preview','set_mid_side','auto_mix','send_advice','snapshot')
     entry['annotations']=dict(readOnlyHint=not edit,openWorldHint=False,destructiveHint=edit)
 
 def call(name,args):
@@ -32,12 +39,14 @@ def call(name,args):
     if not isinstance(args,dict): raise ValueError('arguments')
     inspect.signature(f).bind(**args)
     for k,v in args.items(): check(v,specs[name]['inputSchema']['properties'][k])
-    if name in ('rack_edit','rack_bypass','rack_undo','apply_preview','set_mid_side') or (name=='auto_mix' and args.get('action','preview')!='preview'):
+    if name=='transport_status' and automix.mode!='Control':
+        raise ValueError('Usa il profilo cubase_control per il trasporto')
+    if transport_write(name) or name in ('rack_set_label','rack_edit','rack_bypass','rack_undo','apply_preview','set_mid_side') or (name=='auto_mix' and args.get('action','preview')!='preview'):
         if automix.mode!='Control': raise ValueError('Control richiesto all’avvio del server')
     if name=='rack_edit':
         rows=args['changes']
         if any(set(r)!={'id','expected','value'} for r in rows) or len({r['id'] for r in rows})!=len(rows): raise ValueError('Cambi duplicati o incompleti')
-    if name.startswith('rack_') and name!='rack_list' and not os.access(rack_tools.directory,os.W_OK):
+    if name.startswith('rack_') and name not in ('rack_list','rack_identify') and not os.access(rack_tools.directory,os.W_OK):
         raise PermissionError('Accesso richiesto alla cartella Racks anche per interrogare i parametri')
     if name in ('trend','spectrum','key_candidates','mix_state','set_mid_side'): engine.start()
     return f(**args)
@@ -51,7 +60,7 @@ def respond(m):
     if not isinstance(p,dict):return dict(base,error=dict(code=-32602,message='Invalid params'))
     if method=='initialize':
         v=p.get('protocolVersion')
-        result=dict(protocolVersion=v if v in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-06-18',capabilities={'tools':{}},serverInfo=dict(name='cubase-native',version='1.3.0-rc4'))
+        result=dict(protocolVersion=v if v in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-06-18',capabilities={'tools':{}},serverInfo=dict(name='cubase-native',version='1.3.0-rc6'))
     elif method=='ping':result={}
     elif method=='tools/list':result={'tools':list(specs.values())}
     elif method in ('resources/list','prompts/list','resources/templates/list'):result={method.split('/')[0] if 'templates' not in method else 'resourceTemplates':[]}
@@ -70,6 +79,9 @@ def respond(m):
     return dict(base,result=result)
 
 if __name__=='__main__':
+    if automix.mode=='Control':
+        try:transport.connect()
+        except Exception:pass
     for line in sys.stdin.buffer:
         try:
             if len(line)>1048576:raise ValueError()

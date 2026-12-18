@@ -3,7 +3,8 @@ import json
 from pathlib import Path
 
 TOOLS = [
-    "bridge_status", "rack_list", "rack_parameters", "rack_edit",
+    'transport_status', 'transport_play', 'transport_stop', 'transport_pause', 'transport_loop', 'transport_locate', 'transport_analyze',
+    "bridge_status", "rack_list", "rack_identify", "rack_set_label", "rack_parameters", "rack_edit",
     "rack_bypass", "rack_undo", "meters", "spectrum", "mix_review",
     "project_review", "rack_batch", "fabfilter_map", "session_cost",
     "compare_pass", "project_memory", "master_check", "mid_side", "mix_state",

@@ -1,10 +1,22 @@
 # Cubase Native
 
-**1.3.0 RC4 · macOS · MCP**
+**1.3.0 RC6 · macOS · MCP**
 
 The MCP client starts Cubase Native locally. Use Cubase Rack to control effects, Cubase Monitor on tracks and groups, and Cubase Balance on Stereo Out. Install the 0.5 VST3s separately. Keep the old desktop Manager closed.
 
 [Native source](native/) · [Guida italiana](native/LEGGIMI.md) · [Configuration generator](native/control_config.py)
+
+## Transport and rack identification in RC6
+
+Use `rack_identify` to match unique names. `rack_set_label` saves local aliases for unnamed racks. Check routing separately.
+
+For an existing RC5 Control profile, run `/bin/sh native/Aggiorna.command` and restart the MCP client before Cubase. For a fresh checkout, follow the configuration steps below and copy [CN_Transport.js](native/CN_Transport.js) to `~/Documents/Steinberg/Cubase/MIDI Remote/Driver Scripts/Local/CN/Transport/`. In Cubase MIDI Remote select **CN6 Commands** as input and **CN6 Feedback** as output. Use Bars+Beats on the primary display.
+
+- Check `transport_status` for tempo, position, locators, playback and recording before sending commands.
+- Use `transport_play`, `transport_pause`, `transport_stop`, `transport_loop` and `transport_locate` to control playback. Cycle uses existing locators.
+- From stopped playback call `transport_analyze` with 8 or 16 bars. Poll `transport_status` until the analysis finishes. Check signal and warnings. Stop timing depends on MIDI Remote updates.
+
+**Validation** · Python and simulated JavaScript tests passed. CoreMIDI ports opened on macOS, but the live CN6 status request timed out. Verify a response before relying on playback automation.
 
 ## Where does Cubase Native run?
 
@@ -23,13 +35,15 @@ flowchart TD
         E -->|Local UDP| C
         F -->|Local UDP| C
         D <--> G
+        C <-->|CoreMIDI| H["Cubase MIDI Remote · CN Transport"]
+        H <--> I["Cubase Transport"]
     end
     A <--> B
 ```
 
 The MCP server and plug-ins run on your Mac. The cloud model receives the requested measurements and plug-in parameters. The audio stream stays in Cubase.
 
-## Current architecture
+## Audio and Rack architecture
 
 ![The MCP client uses stdio. Native exchanges commands and replies with Rack through local files and receives UDP measurements from Monitor and Balance.](docs/native-rc4.svg)
 
@@ -65,7 +79,7 @@ Run `/usr/bin/python3 -IB native/test_compact.py` for synthetic comparisons. One
 
 1. Keep the checkout in a stable location. On macOS with Python 3.9+ at `/usr/bin/python3`, run `/usr/bin/python3 native/control_config.py` from the repository root.
 2. Review the printed block. Add it to `~/.codex/config.toml` or replace the existing `[mcp_servers.cubase_control]` section. The generator leaves the file untouched. Regenerate after moving the checkout.
-3. Use a trusted client and a project copy. Stop other clients using the same Rack or UDP port, restart the MCP client and open a fresh session. The generated profile enables 18 of 26 tools, including Rack writes. Remove `--control` and restart for Monitor mode. The full Auto Mix workflow requires the separate [full profile](native/LEGGIMI.md).
+3. Use a trusted client and a project copy. Stop other clients using the same Rack or UDP port, restart the MCP client and open a fresh session. The generated profile enables 27 of 35 tools, including Rack writes. Remove `--control` and restart for Monitor mode. The full Auto Mix workflow requires the separate [full profile](native/LEGGIMI.md).
 4. Insert Rack on the intended channel, give it a unique label and enable **Controllo AI** for edits. Check `bridge_status` for Control and `mailbox_writable=true`. Run `rack_list`, then use the current rack ID, slot number and slot token in `rack_parameters`. Search for `Threshold` on a compressor. Use `full=true` and page with `offset` after 32 results.
 
 ### Make a reversible edit
@@ -83,7 +97,7 @@ Independent project by [gio-dev-bio](https://github.com/gio-dev-bio). Unaffiliat
 ## ⚠️ Obsolete architecture — Cubase Bridge 0.3.0
 
 > [!WARNING]
-> **Obsolete version.** The desktop bridge and setup below are archived for historical reference. For RC4 use the [current setup](#configure-cubase_control). The 0.5 VST3s are still in use.
+> **Obsolete version.** The desktop bridge and setup below are archived for historical reference. For RC6 use the [current setup](#configure-cubase_control). The 0.5 VST3s are still in use.
 
 <details>
 <summary>Show obsolete 0.3.0 instructions</summary>

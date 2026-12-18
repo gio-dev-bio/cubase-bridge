@@ -1,8 +1,18 @@
 # Cubase Native
 
-**1.3.0 RC4 · macOS · MCP**
+**1.3.0 RC6 · macOS · MCP**
 
 Il client MCP avvia Cubase Native sul Mac. Per controllare gli effetti usa Cubase Rack. Per le misure audio usa Cubase Monitor sulle tracce e Cubase Balance su Stereo Out. I VST3 0.5 si installano separatamente. Il vecchio Manager desktop deve restare chiuso.
+
+## Trasporto e identificazione dei Rack nella RC6
+
+`rack_identify` confronta nomi univoci e `rack_set_label` salva alias locali per i Rack senza nome. Verifica separatamente il routing.
+
+Per aggiornare il profilo RC5 esegui `/bin/sh native/Aggiorna.command`. Riavvia il client MCP e poi Cubase. In MIDI Remote verifica ingresso **CN6 Commands** e uscita **CN6 Feedback**. Imposta il display primario su Misure e movimenti.
+
+`transport_status` legge BPM, cursore, locatori e stato della registrazione. Sono disponibili Play, Stop, pausa, Cycle e posizionamento. Da fermo usa `transport_analyze` per 8 o 16 battute. Controlla in `transport_status` il risultato, il segnale e gli avvisi.
+
+**Collaudo** · Test Python e JavaScript superati in simulazione. Sul Mac le porte CoreMIDI si aprono, ma CN6 non ha ancora risposto. La riproduzione automatica resta da verificare.
 
 ## Dove gira Cubase Native?
 
@@ -21,26 +31,28 @@ flowchart TD
         E -->|UDP locale| C
         F -->|UDP locale| C
         D <--> G
+        C <-->|CoreMIDI| H["Cubase MIDI Remote · CN Transport"]
+        H <--> I["Cubase Transport"]
     end
     A <--> B
 ```
 
 Il server MCP e i plugin elaborano i dati sul Mac. Il modello nel cloud riceve i risultati delle misure e i parametri richiesti. Il flusso audio resta in Cubase.
 
-## Architettura attuale
+## Architettura audio e Rack
 
 ![Il client comunica con Native via stdio. Native scambia comandi e risposte con Rack tramite file locali e riceve misure UDP da Monitor e Balance.](docs/native-rc4-it.svg)
 
 [Installazione e guida operativa](native/LEGGIMI.md) · [Sorgenti](native/)
 
-Dalla radice del repository esegui `/usr/bin/python3 native/control_config.py` per generare il profilo locale con 18 strumenti. La guida spiega anche come usare il profilo completo per Auto Mix. RC3 introduce risposte compatte, bande attive, aggiornamenti differenziali e analisi locale. La lettura su Intel è stata verificata con RC2. RC4 aggiunge la mappatura su richiesta di Pro-Q 4 e Pro-C 2/3, la lettura parallela dei Rack, l’analisi per progetto, i confronti PRE/POST e reference, la memoria locale e le statistiche delle chiamate. Test in simulazione. La scrittura su un progetto reale resta da collaudare.
+Dalla radice del repository esegui `/usr/bin/python3 native/control_config.py` per generare il profilo locale con 27 strumenti. La guida spiega anche come usare il profilo completo per Auto Mix. RC3 introduce risposte compatte, bande attive, aggiornamenti differenziali e analisi locale. La lettura su Intel è stata verificata con RC2. RC4 aggiunge la mappatura su richiesta di Pro-Q 4 e Pro-C 2/3, la lettura parallela dei Rack, l’analisi per progetto, i confronti PRE/POST e reference, la memoria locale e le statistiche delle chiamate. Test in simulazione. La scrittura su un progetto reale resta da collaudare.
 
 ---
 
 ## ⚠️ Architettura obsoleta — Cubase Bridge 0.3.0
 
 > [!WARNING]
-> **Versione obsoleta.** Il vecchio server desktop e le istruzioni qui sotto sono conservati per riferimento storico. Per la RC4 segui la [guida attuale](native/LEGGIMI.md). I VST3 0.5 restano in uso.
+> **Versione obsoleta.** Il vecchio server desktop e le istruzioni qui sotto sono conservati per riferimento storico. Per la RC6 segui la [guida attuale](native/LEGGIMI.md). I VST3 0.5 restano in uso.
 
 <details>
 <summary>Mostra le istruzioni obsolete della versione 0.3.0</summary>

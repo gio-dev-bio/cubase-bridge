@@ -1,3 +1,4 @@
+import identity,sys
 import compact
 """Private per-instance mailboxes. Discovery never loads plug-ins."""
 import json
@@ -30,7 +31,7 @@ def discover():
                 continue
             r = json.loads(path.read_bytes())
             if r.get('rack') == path.stem and isinstance(r.get('slots'),list) and len(r['slots']) == 3 and all(isinstance(s,dict) and s.get('slot')==i for i,s in enumerate(r['slots'],1)):
-                found.append(r)
+                found.append(identity.decorate(sys.modules[__name__],r))
         except (OSError, ValueError, TypeError, AttributeError):
             continue
     return sorted(found, key=lambda a: str(a.get('label')))
