@@ -189,9 +189,9 @@ public:
 #if CB_MASTER
       if(analysis.next!=f.start || analysis.seq!=f.seq || analysis.lastRate!=f.rate ||
          target.reset.load()) bank.clear();
-      Profile energy{};
-      bank.push(f.l.data(),f.channels==2?f.r.data():nullptr,f.rate,energy);
-      analysis.process(f,*view,data,target,&energy,f.cycling);
+      Profile tonalPower{};
+      bank.push(f.l.data(),f.channels==2?f.r.data():nullptr,f.rate,tonalPower);
+      analysis.process(f,*view,data,target,&tonalPower,f.cycling);
 #else
       analysis.process(f,*view,data,target);
 #endif

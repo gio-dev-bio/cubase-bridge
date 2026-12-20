@@ -21,11 +21,11 @@ jobs:
           python3 -m venv env
           env/bin/pip install 'cmake>=3.25,<4'
           env/bin/cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES='x86_64;arm64' -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-          env/bin/cmake --build build --parallel 3 --target Rack_VST3 Monitor_VST3 Balance_VST3
-      - run: |
           python3 -IB make_fixtures.py
           env/bin/cmake --build build --parallel 3 --target AnalysisChecks VerificaWav
           env/bin/ctest --test-dir build --output-on-failure
+      - run: |
+          env/bin/cmake --build build --parallel 3 --target Rack_VST3 Monitor_VST3 Balance_VST3
           mkdir root
           for n in Rack Monitor Balance; do
             p="Cubase $n.vst3"
