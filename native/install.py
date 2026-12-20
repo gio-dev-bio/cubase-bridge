@@ -10,7 +10,7 @@ def write(p,b):
     finally:Path(t.name).unlink(missing_ok=True)
 def install(home):
     cfg=home/'.codex/config.toml'
-    root=home/'Library/Application Support/CubaseNative-RC7-Cycle'
+    root=home/'Library/Application Support/CubaseNative-RC8-Cycle'
     folder=home/'Documents/Steinberg/Cubase/MIDI Remote/Driver Scripts'
     driver=folder/'Local/CN/Transport/CN_Transport.js'
     if any(p.is_symlink() for p in (cfg,root,driver)):raise SystemExit('Percorso personalizzato. Nessun aggiornamento.')
@@ -23,14 +23,14 @@ def install(home):
     matches=list(re.finditer(r'(?ms)^\[mcp_servers\.cubase_control\][ \t]*\r?\n.*?(?=^\[|\Z)',s))
     if len(matches)==1:
         m=matches[0]
-        if not re.search(r'CubaseNative-RC[234567](-Cycle)?/launch.sh|/cubase-native/1.3.0-rc[234567]/launch.sh',m.group()) or '--control' not in m.group() or re.search(r'enabled\s*=\s*false',m.group()):raise SystemExit('Profilo personalizzato o disattivato. Nessuna modifica.')
+        if not re.search(r'CubaseNative-RC[2345678](-Cycle)?/launch.sh|/cubase-native/1.3.0-rc[2345678]/launch.sh',m.group()) or '--control' not in m.group() or re.search(r'enabled\s*=\s*false',m.group()):raise SystemExit('Profilo personalizzato o disattivato. Nessuna modifica.')
         if any(l.strip() and l.split('=')[0].strip() not in ['command','args','enabled','startup_timeout_sec','tool_timeout_sec','enabled_tools'] for l in m.group().splitlines()[1:]):raise SystemExit('Profilo personalizzato. Nessuna modifica.')
         s=s[:m.start()]+block+'\n\n'+s[m.end():]
     elif 'cubase_control' in s:raise SystemExit('Profilo non standard. Nessuna modifica.')
     else:s+='\n'+block+'\n\n'
     files=[f for f in base.glob('*.py') if not f.name.startswith('test_') and f.name!='install.py']+[base/'launch.sh',base/driver.name]
     if root.exists() and any((root/f.name).is_symlink() or not (root/f.name).is_file() or (root/f.name).read_bytes()!=f.read_bytes() for f in files):raise SystemExit('Cartella di destinazione diversa. Nessuna modifica.')
-    if root.exists() and orig==js and old==s.encode():print('RC7 e Cycle già aggiornati.');return
+    if root.exists() and orig==js and old==s.encode():print('RC8 e Cycle già aggiornati.');return
     cfg.parent.mkdir(parents=True,exist_ok=True)
     driver.parent.mkdir(parents=True,exist_ok=True)
     root.parent.mkdir(parents=True,exist_ok=True)
@@ -51,5 +51,6 @@ def install(home):
         if orig is None:driver.unlink()
         elif orig!=js:write(driver,orig)
         raise
-    print('RC7 + Cycle installati. Riavvia il client MCP e ricarica MIDI Remote Scripts in Cubase.')
+    print('RC8 + Cycle installati. Riavvia il client MCP e ricarica MIDI Remote Scripts in Cubase.')
 if __name__=='__main__':install(Path.home())
+

@@ -10,6 +10,7 @@ struct Frame {
   long long start = -1;
   int role = 0, channels = 2;
   unsigned seq = 0;
+  bool cycling=false;
 };
 
 struct ScopeTrace {
@@ -54,3 +55,4 @@ inline Stats analyse(const Frame &f) {
   }
   return s;
 }
+

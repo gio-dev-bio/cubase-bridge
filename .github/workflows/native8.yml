@@ -1,0 +1,49 @@
+name: Native RC8 Universal
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/native8.yml','Tonal.h','Analysis.h','BalancePanel.h','Reference.h','Monitor.cpp','verifica_wav.cpp','Verifica.cmake','native/engine.py','make_fixtures.py']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -IB native/tests/verify_rc7.py
+          clang++ -std=c++17 role_test.cpp -o rolecheck
+          ./rolecheck
+          python3 -m venv env
+          env/bin/pip install 'cmake>=3.25,<4'
+          env/bin/cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES='x86_64;arm64' -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          env/bin/cmake --build build --parallel 3 --target Rack_VST3 Monitor_VST3 Balance_VST3
+      - run: |
+          python3 -IB make_fixtures.py
+          env/bin/cmake --build build --parallel 3 --target AnalysisChecks VerificaWav
+          env/bin/ctest --test-dir build --output-on-failure
+          mkdir root
+          for n in Rack Monitor Balance; do
+            p="Cubase $n.vst3"
+            ditto "build/${n}_artefacts/Release/VST3/$p" "root/$p"
+            lipo "root/$p/Contents/MacOS/Cubase $n" -verify_arch x86_64 arm64
+            codesign --force --sign - --timestamp=none "root/$p"
+            codesign --verify --deep "root/$p"
+          done
+          mkdir -p RC8/scripts
+          cp native/launch.sh native/server.py native/control_config.py native/studio.py native/transport.py native/registry.py native/bridge.py native/compact.py native/automix.py native/engine.py native/midi_link.py native/preinstall native/install.py native/rack_tools.py native/identity.py native/CN_Transport.js RC8/scripts/
+          chmod 755 RC8/scripts/preinstall
+          pkgbuild --root root --scripts RC8/scripts --identifier it.bayaka.cubasenative.unified --version 1.3.0.8 --install-location /Library/Audio/Plug-Ins/VST3 Cubase-Native-RC8-Universal.pkg
+          pkgutil --expand-full Cubase-Native-RC8-Universal.pkg check
+          diff -qr root check/Payload
+          test -x check/Scripts/preinstall
+          shasum -a 256 Cubase-Native-RC8-Universal.pkg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cubase-Native-RC8-Universal
+          path: Cubase-Native-RC8-Universal.pkg
+

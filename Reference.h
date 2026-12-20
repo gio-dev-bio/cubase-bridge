@@ -1,5 +1,5 @@
 #pragma once
-#include "Analysis.h"
+#include "Tonal.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 
 // Owned by the editor. The worker never accesses processor or UI state.
@@ -9,6 +9,7 @@ public:
   ~ReferenceReader() override { stopThread(-1); }
   juce::File source;
   Profile result{};
+  double from=0,to=0;
   juce::String error;
   std::atomic<int> progress{0};
   std::atomic<bool> done{false};
@@ -35,55 +36,36 @@ private:
     if (reader->lengthInSamples > sr * 1200)
       return "Choose a reference shorter than 20 minutes.";
     constexpr int n = Frame::N;
-    auto count = reader->lengthInSamples / n;
-    juce::dsp::FFT fft(13);
-    juce::dsp::WindowingFunction<float> window(
-        n, juce::dsp::WindowingFunction<float>::hann);
-    juce::AudioBuffer<float> audio(int(reader->numChannels), n);
-    std::vector<float> work(n * 2);
+    auto begin=juce::int64(from*sr);
+    auto end=to>0 ? std::min(reader->lengthInSamples,juce::int64(to*sr)) : reader->lengthInSamples;
+    if(begin<0 || end-begin<3*sr) return "Choose at least three seconds.";
+    auto count=(end-begin)/n;
+    TonalBank bank;
+    juce::AudioBuffer<float> audio(int(reader->numChannels),n);
     Profile sum{};
     int active = 0;
     for (juce::int64 block = 0; block < count; ++block) {
       if (threadShouldExit())
         return "Cancelled";
       if (!reader->read(audio.getArrayOfWritePointers(), audio.getNumChannels(),
-                        block * n, n))
+                        begin + block * n, n))
         return "Could not read the entire file.";
       progress = int(100 * (block + 1) / count);
-      double rms = 0;
+      for(int ch=0;ch<audio.getNumChannels();++ch)
+        for(int i=0;i<n;++i) {
+          float x=audio.getSample(ch,i);
+          if(!std::isfinite(x)||std::abs(x)>1000) return "Invalid samples.";
+        }
       Profile energy{};
-      double total = 0;
-      for (int ch = 0; ch < audio.getNumChannels(); ++ch) {
-        auto *p = audio.getReadPointer(ch);
-        for (int j = 0; j < n; ++j) {
-          if (!std::isfinite(p[j]) || std::abs(p[j]) > 1000.f)
-            return "Invalid samples.";
-          rms += double(p[j]) * p[j];
-          work[j] = p[j];
-        }
-        window.multiplyWithWindowingTable(work.data(), n);
-        fft.performRealOnlyForwardTransform(work.data(), true);
-        for (int k = 1; k < n / 2; ++k) {
-          double hz = k * sr / n;
-          int band = bandIndex(hz);
-          if (band < 0)
-            continue;
-          double power =
-              std::norm(std::complex<float>(work[2 * k], work[2 * k + 1]));
-          energy[band] += power;
-          total += power;
-        }
+      if(bank.push(audio.getReadPointer(0),reader->numChannels==2 ?
+          audio.getReadPointer(1):nullptr,sr,energy)) {
+        ++active;
+        for(int j=0;j<10;++j) sum[j]+=energy[j];
       }
-      if (rms <= 1.e-6 * n * audio.getNumChannels() || total <= 0)
-        continue;
-      ++active;
-      for (int j = 0; j < 10; j++)
-        sum[j] += energy[j] / total;
     }
-    if (active * n < sr * 3)
-      return "Need at least three seconds of active audio.";
-    for (int j = 0; j < 10; j++)
-      result[j] = db(std::sqrt(sum[j] / active));
+    if(!active || (active+3)*n<sr*3-n) return "Need three seconds of active audio.";
+    result=relativeDb(sum);
     return {};
   }
 };
+

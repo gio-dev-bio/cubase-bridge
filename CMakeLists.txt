@@ -37,3 +37,7 @@ target_sources(Rack PRIVATE Rack.cpp)
 target_compile_definitions(Rack PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=1 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(Rack PRIVATE juce::juce_audio_processors)
 
+
+enable_testing()
+add_test(NAME meter_regression COMMAND AnalysisChecks)
+include(Verifica.cmake)

@@ -28,7 +28,7 @@ def valid(p):
     if (
         not isinstance(p, dict)
         or not keys <= p.keys()
-        or p.keys() - keys - metrics - {"mid_db","side_db","channels","mix_word", "fft", "tone", "target", "start", "outside_s"}
+        or p.keys() - keys - metrics - {"mid_db","side_db","channels","mix_word", "fft", "tone", "target", "start", "outside_s", "limits"}
     ):
         return False
     if (
@@ -37,13 +37,15 @@ def valid(p):
         or p["bus"] not in buses
     ):
         return False
-    for name, n in (("mid_db",10),("side_db",10),("bands", 5), ("tone", 10), ("target", 10), ("outside_s", 10)):
+    for name, n in (("mid_db",10),("side_db",10),("bands", 5), ("tone", 10), ("target", 10), ("outside_s", 10), ("limits", 10)):
         if name in p and (
             not isinstance(p[name], list)
             or len(p[name]) != n
             or not all(map(number, p[name]))
         ):
             return False
+    if any(not 1 <= v <= 9 for v in p.get("limits", [])):
+        return False
     if any(v < 0 for v in p.get("outside_s", [])):
         return False
     if not all(
@@ -176,8 +178,8 @@ def summary(rows):
         if p.get("gaps"):
             flags.append("Dropped windows; repeat capture")
         if "target" in p and "tone" in p and p["rms"] > -60:
-            for lo, hi, x, y in zip(edges, edges[1:], p["tone"], p["target"]):
-                if y > -60 and abs(x - y) > p.get("tolerance", 3):
+            for j, (lo, hi, x, y) in enumerate(zip(edges, edges[1:], p["tone"], p["target"])):
+                if y > -60 and abs(x - y) > p.get("limits", [p.get("tolerance", 3)] * 10)[j]:
                     flags.append(f"{lo}-{hi} Hz: {x-y:+.1f} dB vs reference")
         p["checks"] = flags
         results.append(p)
@@ -348,7 +350,7 @@ def master_report(rows, instance_id):
         p
         for p in frames
         if p.get("target") == last["target"]
-        and p.get("tolerance", 3) == tol
+        and p.get("tolerance", 3) == tol and p.get("limits") == last.get("limits")
         and "tone" in p
         and p["rms"] > -60
     ]
@@ -357,7 +359,7 @@ def master_report(rows, instance_id):
             continue
         deltas = [p["tone"][j] - p["target"][j] for p in usable]
         longest = max((p.get("outside_s", [0] * 10)[j] for p in usable), default=0)
-        if max(map(abs, deltas)) <= tol:
+        if max(map(abs, deltas)) <= last.get("limits", [tol]*10)[j]:
             continue
         result["bands"].append(
             {
@@ -377,4 +379,5 @@ def master_report(rows, instance_id):
         reverse=True,
     )
     return result
+
 

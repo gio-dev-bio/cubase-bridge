@@ -1,4 +1,4 @@
-#include "Analysis.h"
+#include "Tonal.h"
 #include <deque>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
@@ -72,11 +72,13 @@ public:
     if (!b.getNumChannels())
       return;
     long long start = -1;
-    if (auto *ph = getPlayHead())
-      if (auto info = ph->getPosition())
-        if (info->getIsPlaying())
-          if (auto t = info->getTimeInSamples())
-            start = *t;
+    bool cycling=false;
+    if(auto *ph=getPlayHead())
+      if(auto info=ph->getPosition()) {
+        cycling=info->getIsLooping();
+        if(info->getIsPlaying())
+          if(auto t=info->getTimeInSamples()) start=*t;
+      }
     if (start != expected) {
       pos = 0;
       slot = -1;
@@ -104,6 +106,7 @@ public:
         f.rate = getSampleRate();
         f.role = role->getIndex();
         f.seq = seq;
+        f.cycling=cycling;
       }
       pos += n;
       off += n;
@@ -122,6 +125,9 @@ public:
     juce::dsp::WindowingFunction<float> window(
         N, juce::dsp::WindowingFunction<float>::hann);
     Analysis analysis;
+#if CB_MASTER
+    TonalBank bank;
+#endif
     std::array<float, 2 * N> buf{};
     Snapshot storage;
     auto *view = &storage;
@@ -180,7 +186,15 @@ public:
         }
       }
       Reading data;
-      analysis.process(f, *view, data, target);
+#if CB_MASTER
+      if(analysis.next!=f.start || analysis.seq!=f.seq || analysis.lastRate!=f.rate ||
+         target.reset.load()) bank.clear();
+      Profile energy{};
+      bank.push(f.l.data(),f.channels==2?f.r.data():nullptr,f.rate,energy);
+      analysis.process(f,*view,data,target,&energy,f.cycling);
+#else
+      analysis.process(f,*view,data,target);
+#endif
       if (f.channels == 2 && std::min(ll, rr) > 1e-8 * (ll + rr) && (ll + rr) > 1e-6 * N * N) {
         data.hasSub = true;
         data.subCorr = lr / std::sqrt(ll * rr);
@@ -215,7 +229,7 @@ public:
       curve.ensureStorageAllocated(10);
       for (auto x : data.tone)
         curve.add(x);
-      obj->setProperty("tone", juce::var(curve));
+      if(data.tonalReady) obj->setProperty("tone", juce::var(curve));
       if (data.learned) {
         reference.ensureStorageAllocated(10);
         for (auto x : data.target)
@@ -227,6 +241,9 @@ public:
           durations.add(seconds);
         obj->setProperty("outside_s", juce::var(durations));
         obj->setProperty("tolerance", double(target.tolerance.load()));
+        juce::Array<juce::var> thresholds;
+        for(auto v:data.limits) thresholds.add(v);
+        obj->setProperty("limits",juce::var(thresholds));
       }
       if (s.silent && silentPayload.isNotEmpty()) {
         obj->setProperty("fft", silentPayload);
@@ -306,12 +323,15 @@ public:
     out.writeFloat(target.tolerance.load());
     for (double x : target.saved)
       out.writeDouble(x);
+    out.writeBool(target.legacy.load());
+    out.writeBool(target.loopAverage.load());
+    for(double x:target.overrides) out.writeDouble(x);
 #endif
   }
   void setStateInformation(const void *p, int n) override {
 #if CB_MASTER
-    if (n == 89) {
-      juce::MemoryInputStream in(p, 89, false);
+    if (n == 89 || n == 171) {
+      juce::MemoryInputStream in(p, n, false);
       in.readInt();
       std::lock_guard<std::mutex> l(target.mutex);
       target.learning = false;
@@ -319,6 +339,14 @@ public:
       target.tolerance = juce::jlimit(1.f, 9.f, in.readFloat());
       for (auto &x : target.saved)
         x = juce::jlimit(-120., 0., in.readDouble());
+      target.legacy=n==171 ? in.readBool() : target.learned;
+      target.loopAverage = n==171 && in.readBool();
+      target.overrides={};
+      if(n==171) for(auto &x:target.overrides) {
+        double v=in.readDouble();
+        x=v>=1 && v<=9 ? v : 0.;
+      }
+      target.reset=true;
     }
 #endif
     if (n == 4)
@@ -345,3 +373,4 @@ public:
 juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() {
   return new Monitor();
 }
+

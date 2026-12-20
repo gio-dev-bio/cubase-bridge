@@ -14,7 +14,15 @@ inline int bandIndex(double hz) {
     return -1;
   return int(std::upper_bound(edges, edges + 11, hz) - edges) - 1;
 }
+inline Profile relativeDb(Profile p){
+  double total=0;
+  for(double x:p) total+=x;
+  for(double &x:p) x=db(std::sqrt(x/std::max(total,1.e-30)));
+  return p;
+}
 struct Reading {
+  bool tonalReady=false;
+  Profile limits{};
   double imbalanceSeconds = 0, lossSeconds = 0;
   Profile deviationSeconds{};
   Profile tone{}, target{};
@@ -25,7 +33,8 @@ struct Reading {
 };
 struct Target {
   std::mutex mutex;
-  Profile saved{}, sum{};
+  Profile saved{}, sum{}, overrides{};
+  std::atomic<bool> loopAverage{false},legacy{false};
   double seconds = 0;
   bool learned = false, learning = false;
   std::atomic<float> tolerance{3.f};
@@ -36,20 +45,22 @@ struct Target {
     seconds = 0;
     sum = {};
   }
-  void update(Reading &r, double dt, bool active) {
+  void update(Reading &r, double dt, bool active,const Profile &energy) {
     std::lock_guard<std::mutex> l(mutex);
     if (learning && active) {
       seconds += dt;
       for (int j = 0; j < 10; j++)
-        sum[j] += dt * std::pow(10., r.tone[j] / 10);
+        sum[j] += dt * energy[j];
       if (seconds >= 10) {
-        for (int j = 0; j < 10; j++)
-          saved[j] = db(std::sqrt(sum[j] / seconds));
+        saved = relativeDb(sum);
+        legacy=false;
         learned = true;
         learning = false;
       }
     }
-    r.learned = learned;
+    for(int j=0;j<10;++j)
+      r.limits[j]=overrides[j]>0 ? overrides[j] : tolerance.load();
+    r.learned = learned && !legacy.load();
     r.learning = learning;
     r.progress = seconds / 10;
     r.target = saved;
@@ -61,7 +72,9 @@ struct Analysis {
   unsigned seq = 0, gaps = 0;
   double elapsed = 0, prev = -120;
   Profile avg{}, duration{}, lastTarget{};
-  double lastTolerance = -1;
+  Profile lastLimits{};
+  bool averaging=false;
+  double lastRate=0;
   double smooth = 0, imbalance = 0, loss = 0;
   int direction = 0;
   std::array<float, 2 * Frame::N> samples{};
@@ -70,7 +83,7 @@ struct Analysis {
       ebur128_destroy(&state);
   }
   void process(const Frame &f, const Snapshot &snap, Reading &r,
-               Target &target) {
+               Target &target, const Profile *measured=nullptr, bool cycle=false) {
     constexpr int N = Frame::N;
     double dt = N / f.rate;
     bool reset = target.reset.exchange(false);
@@ -78,6 +91,12 @@ struct Analysis {
       gaps = 0;
     if (state && f.seq != seq)
       ++gaps;
+    bool mode=target.loopAverage.load();
+    bool wrap=cycle && mode && next>f.start && f.start>=0 && f.seq==seq;
+    if(reset || mode!=averaging || lastRate!=f.rate || f.seq!=seq ||
+                 (next!=f.start && !wrap)) { avg={}; smooth=0; duration={}; }
+    averaging=mode;
+    lastRate=f.rate;
     if (!state || next != f.start || seq != f.seq || reset) {
       std::unique_lock<std::shared_mutex> exclusive(loudnessLock);
       if (state)
@@ -86,9 +105,7 @@ struct Analysis {
                            EBUR128_MODE_I | EBUR128_MODE_S |
                                EBUR128_MODE_TRUE_PEAK | EBUR128_MODE_HISTOGRAM);
       elapsed = 0;
-      avg = {};
-      duration = {};
-      smooth = 0;
+
       imbalance = loss = 0;
       direction = 0;
       prev = -120;
@@ -161,27 +178,25 @@ struct Analysis {
     }
     if (best < .12 * total || snap.stats.rms < -55)
       r.pitch = 0;
-    bool active = snap.stats.rms > -60 && total > 0;
-    double alpha = std::exp(-dt / 3);
-    if (active)
-      smooth = smooth * alpha + 1 - alpha;
-    for (int j = 0; j < 10; j++) {
-      if (active)
-        avg[j] = avg[j] * alpha + (1 - alpha) * power[j] / total;
-      r.tone[j] = db(std::sqrt(power[j] / std::max(total, 1e-20)));
+    if(measured) power=*measured;
+    double amount=0;
+    for(auto x:power) amount+=x;
+    bool active = amount>0 && (measured || snap.stats.rms > -60);
+    double alpha=mode ? 1. : std::exp(-dt/3.);
+    if(active) {
+      smooth+=dt;
+      for(int j=0;j<10;++j) avg[j]=alpha*avg[j]+power[j];
     }
-    target.update(r, dt, active);
-    for (int j = 0; j < 10; j++)
-      r.tone[j] = db(std::sqrt(avg[j] / std::max(smooth, 1e-20)));
-    double tolerance = target.tolerance.load();
-    if (r.target != lastTarget || tolerance != lastTolerance)
-      duration = {};
-    lastTolerance = tolerance;
+    r.tonalReady=smooth>0;
+    target.update(r,dt,active,power);
+    r.tone=relativeDb(avg);
+    if(r.target!=lastTarget || r.limits!=lastLimits) duration={};
+    lastLimits=r.limits;
     lastTarget = r.target;
     for (int j = 0; j < 10; ++j) {
       double delta = r.tone[j] - r.target[j];
       if (!active || !r.learned || r.learning || r.target[j] <= -60 ||
-          std::abs(delta) <= tolerance)
+          std::abs(delta) <= r.limits[j])
         duration[j] = 0;
       else
         duration[j] = std::copysign(
@@ -190,3 +205,4 @@ struct Analysis {
     }
   }
 };
+

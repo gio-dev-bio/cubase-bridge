@@ -1,6 +1,10 @@
 # Cubase Native
 
-**1.3.0 RC7 · macOS · Intel and Apple Silicon**
+**1.3.0 RC8 · [Universal builds and calibration](https://github.com/gio-dev-bio/cubase-bridge/actions/workflows/native8.yml)**
+
+Reload legacy references. Set From and To in seconds before importing a WAV or AIFF. Select Loop average and reset meters at the beginning of a section. Curve connects ten band estimates. Use Limit to adjust individual thresholds. The workflow tests 44.1 kHz PCM fixtures against live analysis before packaging.
+
+Previous build · **1.3.0 RC7 · macOS · Intel and Apple Silicon**
 
 [Download RC7 ZIP](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50381016057/artifacts/17264936636) · [Verified build](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50381016057) · [Guida italiana](native/LEGGIMI.md) · [Native source](native/)
 
@@ -289,3 +293,4 @@ CI checks synthetic DSP signals, MCP communication and simulated MIDI output. It
 ### Historical diagram · OBSOLETE VERSION
 
 ![Obsolete Cubase Bridge 0.3.0 signal flow](docs/signal-flow.svg)
+

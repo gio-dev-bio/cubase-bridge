@@ -7,6 +7,15 @@ class BalancePanel final : public AudioProcessorEditor, private Timer {
   bool live = false;
   TextButton learn{"Learn reference"}, reset{"Reset meters"};
   Slider tolerance;
+  TextEditor fromSec,toSec;
+  ComboBox selected;
+  ToggleButton average{"Loop average"}, curveMode{"Curve"};
+  double currentTolerance() {
+    int b=selected.getSelectedId()-2;
+    std::lock_guard<std::mutex> l(owner.target.mutex);
+    return b>=0 && owner.target.overrides[b]>0 ? owner.target.overrides[b] :
+           double(owner.target.tolerance.load());
+  }
   TextButton scopeButton{"Vectorscope"};
   ScopeTrace trace;
   double stamp = -1;
@@ -72,6 +81,8 @@ class BalancePanel final : public AudioProcessorEditor, private Timer {
               safe->r.learning || safe->pending)
             return;
           safe->reader = std::make_unique<ReferenceReader>();
+          safe->reader->from=safe->fromSec.getText().getDoubleValue();
+          safe->reader->to=safe->toSec.getText().getDoubleValue();
           safe->reader->source = fc.getResult();
           safe->pending = safe->reader->startThread();
           if (!safe->pending)
@@ -95,6 +106,7 @@ class BalancePanel final : public AudioProcessorEditor, private Timer {
         {
           std::lock_guard<std::mutex> l(owner.target.mutex);
           owner.target.saved = reader->result;
+          owner.target.legacy=false;
           owner.target.learned = true;
           owner.target.learning = false;
         }
@@ -118,7 +130,7 @@ class BalancePanel final : public AudioProcessorEditor, private Timer {
     {
       std::lock_guard<std::mutex> l(owner.target.mutex);
       r.learning = owner.target.learning;
-      r.learned = owner.target.learned;
+      r.learned = owner.target.learned && !owner.target.legacy.load();
       r.target = owner.target.saved;
       r.progress = owner.target.seconds / 10;
     }
@@ -133,7 +145,7 @@ class BalancePanel final : public AudioProcessorEditor, private Timer {
                                    : "Load WAV / AIFF");
     deltaView.setEnabled(r.learned);
     if (!tolerance.isMouseButtonDown())
-      tolerance.setValue(owner.target.tolerance.load(), dontSendNotification);
+      tolerance.setValue(currentTolerance(), dontSendNotification);
     learn.setButtonText(r.learning
                             ? "Cancel  " + String(int(100 * r.progress)) + "%"
                         : r.learned ? "Replace reference"
@@ -157,7 +169,33 @@ public:
   }
   explicit BalancePanel(Monitor &m) : AudioProcessorEditor(m), owner(m) {
     setOpaque(true);
-    setSize(880, 746);
+    setSize(880, 792);
+    addAndMakeVisible(average);
+    average.setBounds(20,748,145,30);
+    average.setToggleState(owner.target.loopAverage.load(),dontSendNotification);
+    average.onClick=[this] {
+      owner.target.loopAverage=average.getToggleState();
+      owner.updateHostDisplay(AudioProcessor::ChangeDetails().withNonParameterStateChanged(true));
+    };
+    addAndMakeVisible(curveMode);
+    curveMode.setBounds(170,748,85,30);
+    curveMode.setToggleState(true,dontSendNotification);
+    curveMode.onClick=[this]{ repaint(); };
+    for(auto *box:{&fromSec,&toSec}) {
+      addAndMakeVisible(*box);
+      box->setInputRestrictions(8,"0123456789.");
+    }
+    fromSec.setBounds(424,748,76,30);
+    toSec.setBounds(553,748,76,30);
+    fromSec.setTextToShowWhenEmpty("0",dim);
+    toSec.setTextToShowWhenEmpty("End",dim);
+    addAndMakeVisible(selected);
+    selected.setBounds(701,748,159,30);
+    selected.addItem("All bands",1);
+    for(int i=0;i<10;++i)
+      selected.addItem(String(edges[i])+" - "+String(edges[i+1])+" Hz",i+2);
+    selected.setSelectedId(1,dontSendNotification);
+    selected.onChange=[this]{tolerance.setValue(currentTolerance(),dontSendNotification);};
     addAndMakeVisible(scopeButton);
     scopeButton.setBounds(244, 78, 144, 28);
     scopeButton.setClickingTogglesState(true);
@@ -203,7 +241,14 @@ public:
     tolerance.setColour(Slider::trackColourId, mint);
     tolerance.setBounds(655, 79, 205, 28);
     tolerance.onValueChange = [this] {
-      owner.target.tolerance = float(tolerance.getValue());
+      {
+        std::lock_guard<std::mutex> l(owner.target.mutex);
+        int b=selected.getSelectedId()-2;
+        if(b<0) {
+          owner.target.tolerance=float(tolerance.getValue());
+          owner.target.overrides={};
+        } else owner.target.overrides[b]=tolerance.getValue();
+      }
       repaint();
       owner.updateHostDisplay(
           AudioProcessor::ChangeDetails().withNonParameterStateChanged(true));
@@ -219,13 +264,16 @@ public:
       g.drawText(text, x, y, w, size + 7, Justification::centredLeft);
     };
     g.fillAll(Colour(0xff10161c));
+    label("File range (s)   From",261,751,161,15,dim);
+    label("To",516,751,32,15,dim);
+    label("Limit",649,751,51,15,dim);
     label("Cubase Balance", 22, 17, 260, 28, white);
     label(live ? "MASTER  /  LIVE" : "MASTER  /  IDLE", 255, 24, 140, 15,
           live ? mint : dim);
     bool deltaMode = r.learned && deltaView.getToggleState();
     const bool showScope = scopeButton.getToggleState();
     label(showScope ? "Stereo vectorscope"
-                    : deltaMode ? "Delta vs reference" : "Relative energy   /   3 s",
+                    : deltaMode ? "Delta vs reference" : average.getToggleState() ? "Energy / average" : "Relative energy   /   3 s",
           24, 81, 215, 17, white);
     if (showScope)
       label(r.learned ? "Reference on" : "No reference", 405, 81, 145, 15, gold);
@@ -244,16 +292,47 @@ public:
     }
     StringArray hz{"20",    "40",   "80", "160", "320", "640",
                    "1.25k", "2.5k", "5k", "10k", "20k"};
-    bool active = live && stats.rms > -60;
-    double tol = owner.target.tolerance.load(), worst = 0;
+    bool active = live && stats.rms > -60 && r.tonalReady;
+    double worst=0;
+    Profile limits;
+    {
+      std::lock_guard<std::mutex> l(owner.target.mutex);
+      limits=owner.target.overrides;
+      for(auto &v:limits) if(v==0) v=owner.target.tolerance.load();
+    }
+    bool lines=curveMode.getToggleState() && !showScope;
+    if(lines) {
+      auto plot=[&](int j,int mode) {
+        if(mode==2) return float(y(deltaMode?r.tone[j]-r.target[j]:r.tone[j]));
+        return float(y((deltaMode?0.:r.target[j])+mode*limits[j]));
+      };
+      auto draw=[&](int mode,Colour colour) {
+        juce::Path line;
+        line.startNewSubPath(103.f,plot(0,mode));
+        for(int i=1;i<10;++i) line.lineTo(103.f+78.f*i,plot(i,mode));
+        g.setColour(colour);
+        g.strokePath(line,PathStrokeType(2.f));
+      };
+      if(r.learned) {
+        juce::Path zone;
+        zone.startNewSubPath(103.f,plot(0,1));
+        for(int i=1;i<10;++i) zone.lineTo(103.f+78.f*i,plot(i,1));
+        for(int i=9;i>=0;--i) zone.lineTo(103.f+78.f*i,plot(i,-1));
+        zone.closeSubPath();
+        g.setColour(mint.withAlpha(.16f)); g.fillPath(zone);
+        draw(0,mint);
+      }
+      if(active) draw(2,white);
+    }
     int index = -1;
     for (int j = 0; j < 10; j++) {
+      double tol=limits[j];
       int x = 65 + 78 * j;
       double delta = r.tone[j] - r.target[j];
       if (r.learned && r.target[j] > -60) {
         double center = deltaMode ? 0 : r.target[j];
         int a = y(center + tol), b = y(center - tol);
-        if (!showScope) {
+        if (!showScope && !lines) {
           g.setColour(gold.withAlpha(.22f));
           g.fillRect(x, a, 76, b - a);
           g.setColour(gold);
@@ -272,7 +351,8 @@ public:
         double value = deltaMode ? delta : r.tone[j];
         int base = deltaMode ? y(0) : 333, end = y(value);
         g.setColour(col.withAlpha(.75f));
-        g.fillRoundedRectangle(float(x + 19), float(std::min(base, end)), 38.f,
+        if(lines) g.fillEllipse(float(x+35),float(end-3),6.f,6.f);
+        else g.fillRoundedRectangle(float(x + 19), float(std::min(base, end)), 38.f,
                                float(std::max(2, std::abs(base - end))), 3.f);
         label((deltaMode && value > 0 ? String("+") : String()) +
                   String(value, 1),
@@ -328,6 +408,7 @@ public:
       notices.add("Check sub in mono.");
     if (stereo && stats.paired && stats.corr < 0)
       notices.add("Negative stereo correlation.");
+    if(owner.target.legacy.load()) notices.add("Legacy reference: reload file or learn again.");
     if (r.learning)
       notices.add("Learning from 10 s of active audio.");
     else if (!r.learned)
@@ -356,3 +437,4 @@ public:
 juce::AudioProcessorEditor *Monitor::createEditor() {
   return new BalancePanel(*this);
 }
+
