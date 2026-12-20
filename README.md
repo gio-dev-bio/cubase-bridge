@@ -2,6 +2,10 @@
 
 **1.3.0 RC8 · [Universal builds and calibration](https://github.com/gio-dev-bio/cubase-bridge/actions/workflows/native8.yml)**
 
+[Download RC8 Universal ZIP](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50558330644/artifacts/17337703910) · [Verified run](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50558330644)
+
+PKG SHA-256 `76d22a16744514037be85e663de09dd559760728daaa011bfc6a2e1ff8984abc`
+
 Reload legacy references. Set From and To in seconds before importing a WAV or AIFF. Select Loop average and reset meters at the beginning of a section. Curve connects ten band estimates. Use Limit to adjust individual thresholds. The workflow tests 44.1 kHz PCM fixtures against live analysis before packaging.
 
 Previous build · **1.3.0 RC7 · macOS · Intel and Apple Silicon**
