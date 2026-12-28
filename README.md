@@ -1,16 +1,6 @@
 # Cubase Native
 
-**1.3.0 RC10 · macOS Universal · Intel and Apple Silicon**
-
-[Download RC10 ZIP](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52358046735/artifacts/18075709531) · [Build and tests](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52358046735) · [Guida italiana](native/LEGGIMI.md)
-
-## Install RC10
-
-Save your project and quit Cubase. Sign in to GitHub, extract the ZIP and open Cubase-Native-RC10-Universal.pkg. Requires Python 3.9+ at `/usr/bin/python3`. The package has no Developer ID signature or Apple notarization. Verify the SHA-256 of the extracted PKG before installing.
-
-`d986b9eabb1d657f4a091c5efd06d365f0d2ee0a8e186cd7a57899e7530a176e`
-
-Restart the MCP client, confirm `1.3.0-rc10` in `bridge_status` and check the CN6 MIDI ports. Use one project copy at a time. The installer backs up the client configuration. Restoring it does not revert VST3 binaries.
+**RC10 upgrade on hold.** The original 1.3.0.10 package includes Monitor 0.3.0 and can leave Monitor 0.4.0 installed. Wait for the verified 1.3.10 installer.
 
 ## Monitor views
 
@@ -33,7 +23,6 @@ Place Balance on Stereo Out and one Monitor on each independent group. Assign Ki
 
 Monitor starts dry. Approved settings process the signal inside the insert, leaving MixConsole faders untouched. Saving the project can retain those settings. A limiter already near 0 dBFS can trigger automatic rollback. Tests use synthetic audio and simulated MCP exchanges. Check playback and CPU in Cubase before using the build on a production session.
 
-[Previous RC8 artifact](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50558330644/artifacts/17337703910)
 
 ## Automatic Rack labels
 

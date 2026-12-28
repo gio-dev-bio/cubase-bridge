@@ -1,12 +1,6 @@
 # Cubase Native 1.3.0 RC10 per macOS
 
-[Scarica lo ZIP Universal](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52358046735/artifacts/18075709531) · [Build e test](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52358046735)
-
-Salva il progetto, chiudi Cubase ed estrai lo ZIP. Verifica lo SHA-256 di Cubase-Native-RC10-Universal.pkg prima di aprirlo.
-
-`d986b9eabb1d657f4a091c5efd06d365f0d2ee0a8e186cd7a57899e7530a176e`
-
-Servono Python 3.9 o successivo in `/usr/bin/python3` e un profilo compatibile. Il pacchetto è privo di firma Developer ID e notarizzazione Apple. Il programma salva una copia della configurazione modificata in ~/.codex/backup-CN6-*. Il backup non ripristina i VST3. Riavvia il client MCP e verifica che bridge_status mostri 1.3.0-rc10.
+**Aggiornamento RC10 sospeso.** Il primo pacchetto 1.3.0.10 contiene Monitor 0.3.0 e può lasciare installato Monitor 0.4.0. Attendi il pacchetto verificato 1.3.10.
 
 ## Monitor RC10
 
