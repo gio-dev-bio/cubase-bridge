@@ -1,24 +1,26 @@
 # Cubase Native
 
-**1.3.0 RC8 · [Universal builds and calibration](https://github.com/gio-dev-bio/cubase-bridge/actions/workflows/native8.yml)**
+**1.3.0 RC9 · macOS Universal · Intel and Apple Silicon**
 
-[Download RC8 Universal ZIP](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50558330644/artifacts/17337703910) · [Verified run](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50558330644)
+[Download RC9 ZIP](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52341977235/artifacts/18069513490) · [Build and tests](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52341977235) · [Guida italiana](native/LEGGIMI.md)
 
-PKG SHA-256 `76d22a16744514037be85e663de09dd559760728daaa011bfc6a2e1ff8984abc`
+## Install RC9
 
-Reload legacy references. Set From and To in seconds before importing a WAV or AIFF. Select Loop average and reset meters at the beginning of a section. Curve connects ten band estimates. Use Limit to adjust individual thresholds. The workflow tests 44.1 kHz PCM fixtures against live analysis before packaging.
+Save your project and quit Cubase. Sign in to GitHub, extract the ZIP and open Cubase-Native-RC9-Universal.pkg. Requires Python 3.9+ at `/usr/bin/python3`. The package has no Developer ID signature or Apple notarization. Verify the SHA-256 of the extracted PKG before installing.
 
-Previous build · **1.3.0 RC7 · macOS · Intel and Apple Silicon**
+`ff6ebe4c39ff76ce555edb877cb5b81a3beae36290351c436b091985406f0050`
 
-[Download RC7 ZIP](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50381016057/artifacts/17264936636) · [Verified build](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50381016057) · [Guida italiana](native/LEGGIMI.md) · [Native source](native/)
+Restart the MCP client, confirm `1.3.0-rc9` in `bridge_status` and check the CN6 MIDI ports. Use one project copy at a time. The installer backs up the client configuration. Restoring it does not revert VST3 binaries.
 
-## Install RC7
+## Tonal calibration and Auto Mix
 
-Sign in to GitHub to download the artifact before March 18, 2027. Save your project, quit Cubase, extract the ZIP and open **Cubase-Native-RC7-Universal.pkg**. One installer sets up Rack, Monitor, Balance, the local MCP server and CN6 MIDI Remote. It requires Python 3.9+ at `/usr/bin/python3`. The package is unsigned and has no Apple notarization.
+Monitor, Balance and imported WAV/AIFF files use the same ten-band tonal analysis. Low frequencies use 32,768 samples at 44.1/48 kHz and 65,536 at 88.2/96 kHz. The separate timing and phase display still uses 8,192 samples. Reload older references, particularly those above 64 kHz. Select the corresponding file section in seconds, enable Loop average and reset at the start of playback. The curve joins ten estimates.
 
-Restart the MCP client, check `bridge_status` for `1.3.0-rc7`, then open your Cubase project. If transport fails, check **CN6 Commands** input and **CN6 Feedback** output. Use Bars+Beats on the primary display.
+Place Balance on Stereo Out and one Monitor on each independent group. Assign Kick and at least one other role. Avoid counting a Kick twice through a parent Drums group. Check `transport_status` before editing. Start a repeating passage with all groups active. Use `auto_mix` with `action=preview` and inspect each change. Only after approval, call `apply_preview` with the returned ID within 120 seconds in the same process during playback. Direct apply is disabled. Read `mix_state` and the returned status. If the check fails, verify rollback. Use `auto_mix` with `action=undo` before closing the session or Reset mix on an active Monitor.
 
-SHA-256 of the extracted package `62305c9217cf1a69d0137df28b869117f97811baa77d9a2a1e4b037bea4eb29d`
+Monitor starts dry. Approved settings process the signal inside the insert, leaving MixConsole faders untouched. Saving the project can retain those settings. A limiter already near 0 dBFS can trigger automatic rollback. Tests use synthetic audio and simulated MCP exchanges. Check playback and CPU in Cubase before using the build on a production session.
+
+[Previous RC8 artifact](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50558330644/artifacts/17337703910)
 
 ## Automatic Rack labels
 
@@ -64,7 +66,7 @@ The MCP server and plug-ins run on your Mac. The cloud model receives the reques
 | --- | --- |
 | Rack | Discover labeled instances and slots, read parameters, preview edits, toggle bypass and restore the last slot state |
 | Monitor and Balance | Inspect levels, LUFS, true peak, spectrum, Mid/Side and mono compatibility during playback |
-| Full server profile | Preview Auto Mix and apply approved values with the same preview ID. A new Auto Mix apply recalculates the settings |
+| Control profile | Preview Auto Mix and apply approved values with the same preview ID. Direct apply is disabled |
 
 ### Studio tools in RC4
 
@@ -92,7 +94,7 @@ Run `/usr/bin/python3 -IB native/test_compact.py` for synthetic comparisons. One
 
 1. Keep the checkout in a stable location. On macOS with Python 3.9+ at `/usr/bin/python3`, run `/usr/bin/python3 native/control_config.py` from the repository root.
 2. Review the printed block. Add it to `~/.codex/config.toml` or replace the existing `[mcp_servers.cubase_control]` section. The generator leaves the file untouched. Regenerate after moving the checkout.
-3. Use a trusted client and a project copy. Stop other clients using the same Rack or UDP port, restart the MCP client and open a fresh session. The generated profile enables 27 of 35 tools, including Rack writes. Remove `--control` and restart for Monitor mode. The full Auto Mix workflow requires the separate [full profile](native/LEGGIMI.md).
+3. Use a trusted client and a project copy. Stop other clients using the same Rack or UDP port, restart the MCP client and open a fresh session. The generated profile enables 29 of 35 tools, including Rack writes. Remove `--control` and restart for Monitor mode. The Control profile includes preview and exact apply.
 4. Insert Rack on the intended channel, give it a unique label and enable **Controllo AI** for edits. Check `bridge_status` for Control and `mailbox_writable=true`. Run `rack_list`, then use the current rack ID, slot number and slot token in `rack_parameters`. Search for `Threshold` on a compressor. Use `full=true` and page with `offset` after 32 results.
 
 ### Make a reversible edit

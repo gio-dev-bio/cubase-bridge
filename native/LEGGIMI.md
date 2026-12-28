@@ -1,16 +1,22 @@
-# Cubase Native 1.3.0 RC7 per macOS
+# Cubase Native 1.3.0 RC9 per macOS
 
-[Scarica lo ZIP per Intel e Apple Silicon](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50381016057/artifacts/17264936636) · [Build verificata](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/50381016057)
+[Scarica lo ZIP Universal](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52341977235/artifacts/18069513490) · [Build e test](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52341977235)
 
-Accedi a GitHub per scaricare l’archivio. L’artefatto scade il 18 marzo 2027. Il pacchetto richiede Python 3.9 o successivo in `/usr/bin/python3`. L’installer è privo di firma Developer ID e di notarizzazione Apple.
+Salva il progetto, chiudi Cubase ed estrai lo ZIP. Verifica lo SHA-256 di Cubase-Native-RC9-Universal.pkg prima di aprirlo.
 
-## Installazione e aggiornamento
+`ff6ebe4c39ff76ce555edb877cb5b81a3beae36290351c436b091985406f0050`
 
-1. Salva il progetto e chiudi Cubase. Estrai lo ZIP e apri **Cubase-Native-RC7-Universal.pkg**. Il pacchetto installa Rack, Monitor, Balance, server MCP e driver CN6. Salva un backup della configurazione modificata in `~/.codex/backup-CN6-*`.
-2. Riavvia il client MCP e verifica che `bridge_status` riporti `1.3.0-rc7`. Riapri Cubase e carica il progetto.
-3. Controlla `transport_status`. Se Cubase non risponde, verifica che CN Transport usi **CN6 Commands** in ingresso e **CN6 Feedback** in uscita. Imposta il display primario su Misure e movimenti.
+Servono Python 3.9 o successivo in `/usr/bin/python3` e un profilo compatibile. Il pacchetto è privo di firma Developer ID e notarizzazione Apple. Il programma salva una copia della configurazione modificata in ~/.codex/backup-CN6-*. Il backup non ripristina i VST3. Riavvia il client MCP e verifica che bridge_status mostri 1.3.0-rc9.
 
-SHA-256 del file .pkg estratto `62305c9217cf1a69d0137df28b869117f97811baa77d9a2a1e4b037bea4eb29d`
+## Primo confronto
+
+Ricarica la reference, soprattutto sopra i 64 kHz. Indica in secondi l'inizio e la fine del chorus prima dell'importazione. Attiva Loop average, avvia il passaggio equivalente e azzera i meter. Il profilo tonale usa dieci bande. Per le basse usa 32.768 campioni a 44,1 e 48 kHz e 65.536 a 88,2 e 96 kHz. Il grafico di fase resta separato.
+
+## Anteprima e ripristino
+
+Lavora su una copia. Usa Balance sullo Stereo Out e Monitor su gruppi indipendenti. Servono Kick e almeno un altro ruolo attivo. Evita il doppio conteggio del kick nel gruppo Drums. Controlla che la registrazione sia ferma e avvia il loop. Chiedi auto_mix con action preview. Dopo aver verificato le proposte, usa apply_preview con il relativo preview_id entro 120 secondi nella stessa sessione. Controlla status e mix_state. Se il master arriva a −0,3 dBFS di picco campione o oltre, il server tenta il ripristino.
+
+Monitor parte neutro. L'elaborazione avviene dentro l'insert e può restare nel progetto salvato. Per annullare usa auto_mix con action undo prima di chiudere il server oppure Reset mix sul singolo Monitor. Il test MCP è simulato. Controlla in Cubase la riproduzione, la latenza e il consumo CPU.
 
 ## Etichette automatiche
 
@@ -22,7 +28,7 @@ SHA-256 del file .pkg estratto `62305c9217cf1a69d0137df28b869117f97811baa77d9a2a
 - transport_locate richiede il trasporto fermo. Esempio: bar=17, beat=1, sixteenth=1, tick=0. transport_loop con enabled=true o false usa i locatori esistenti.
 - transport_analyze con bars=8 oppure 16 parte da fermo. start_bar=0 usa l'inizio della battuta corrente. Con start_bar=17 e bars=8 il driver richiede lo stop all'arrivo alla battuta 25. La lettura avviene a intervalli, senza precisione al campione. Non spostare il cursore durante l'analisi. Cycle viene temporaneamente disattivato e ripristinato a fine passaggio. La posizione finale dipende dalle preferenze di Stop.
 - Leggi analysis in transport_status fino al completamento. Sono disponibili picco, RMS mediano, True Peak se ricevuto e numero di frame per Monitor. Non vengono registrati file audio. Il riepilogo resta in memoria fino al prossimo passaggio o riavvio. Verifica signal, warnings e stato. transport_stop annulla. Limite 120 secondi. Il driver richiede lo stop se non riceve conferme per 4 secondi durante il passaggio. Se si chiude il client controlla manualmente Stop e Cycle.
-- Collaudo eseguito in simulazione. Verificare su Cubase prima di lavorare sul progetto definitivo. Il profilo Control aggiornato offre 27 strumenti.
+- Collaudo eseguito in simulazione. Verificare su Cubase prima di lavorare sul progetto definitivo. Il profilo Control aggiornato offre 29 strumenti.
 
 ## Documentazione delle versioni precedenti
 # Cubase Native 1.3.0 RC5
@@ -92,6 +98,7 @@ Da Terminale dopo l'installazione esegui il test isolato, che usa solo dati simu
 
 Nel client chiedi rack_list e poi rack_parameters con rack e token completi dello slot e search Threshold per Pro-C 2. Usa rack_edit con apply false e una lista changes di id, expected e value normalizzati. Verifica requested_text, poi usa apply true sui soli valori approvati e rileggi. Il bypass è separato. rack_undo ripristina l'ultimo stato dello slot e può sovrascrivere modifiche manuali successive. Se manca la risposta rileggi prima di riprovare.
 
-Per il mix tieni il loop attivo. Usa auto_mix con action preview, poi apply_preview con il preview_id nella stessa sessione entro 120 secondi. Se cambia il passaggio, i valori restano quelli approvati. Se cambia lo stato dei bus l'operazione può essere respinta. I controlli successivi possono causare un ripristino. Verifica status e mix_state. auto_mix con action apply ricalcola. Per annullare usa auto_mix con action undo prima di chiudere il server. Nessun salvataggio del progetto automatico.
+Per il mix tieni il loop attivo. Usa auto_mix con action preview, poi apply_preview con il preview_id nella stessa sessione entro 120 secondi. Se cambia il passaggio, i valori restano quelli approvati. Se cambia lo stato dei bus l'operazione può essere respinta. I controlli successivi possono causare un ripristino. Verifica status e mix_state. La modalità apply diretta è disabilitata. Per annullare usa auto_mix con action undo prima di chiudere il server. Nessun salvataggio del progetto automatico.
 
 Per tornare alla versione precedente arresta cubase-native, rimuovi la relativa registrazione e riattiva il precedente server. Il PKG installa solo in /Library/Application Support/CubaseNative.
+
