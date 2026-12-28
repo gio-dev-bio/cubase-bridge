@@ -1,20 +1,33 @@
 # Cubase Native
 
-**1.3.0 RC9 · macOS Universal · Intel and Apple Silicon**
+**1.3.0 RC10 · macOS Universal · Intel and Apple Silicon**
 
-[Download RC9 ZIP](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52343559704/artifacts/18071328471) · [Build and tests](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52343559704) · [Guida italiana](native/LEGGIMI.md)
+[Download RC10 ZIP](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52358046735/artifacts/18075709531) · [Build and tests](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52358046735) · [Guida italiana](native/LEGGIMI.md)
 
-## Install RC9
+## Install RC10
 
-Save your project and quit Cubase. Sign in to GitHub, extract the ZIP and open Cubase-Native-RC9-Universal.pkg. Requires Python 3.9+ at `/usr/bin/python3`. The package has no Developer ID signature or Apple notarization. Verify the SHA-256 of the extracted PKG before installing.
+Save your project and quit Cubase. Sign in to GitHub, extract the ZIP and open Cubase-Native-RC10-Universal.pkg. Requires Python 3.9+ at `/usr/bin/python3`. The package has no Developer ID signature or Apple notarization. Verify the SHA-256 of the extracted PKG before installing.
 
-`3b8de46c7355690ee65adb9ed79c66cac62545c0739b52a82109f76375297a63`
+`d986b9eabb1d657f4a091c5efd06d365f0d2ee0a8e186cd7a57899e7530a176e`
 
-Restart the MCP client, confirm `1.3.0-rc9` in `bridge_status` and check the CN6 MIDI ports. Use one project copy at a time. The installer backs up the client configuration. Restoring it does not revert VST3 binaries.
+Restart the MCP client, confirm `1.3.0-rc10` in `bridge_status` and check the CN6 MIDI ports. Use one project copy at a time. The installer backs up the client configuration. Restoring it does not revert VST3 binaries.
+
+## Monitor views
+
+[Render checks with synthetic inputs](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52358046735/artifacts/18076553126)
+
+Assign Kick and Bass on separate Monitor inserts. Select Kick in the reference menu of the Bass editor. Run one project. Use Freeze to inspect a frame and Clear to discard visual history. Reset mix is a separate audio control. The editor scales from 850 × 550 to 2160 × 1360. The timer targets 60 Hz with interpolation, while the worker advances by 8,192 samples per frame.
+
+- Spectrum shows a logarithmic overlay of both buses. Select a range, hover for pitch and dBFS, or enable Hold. Smoothing averages local power over 1/6 or 1/3 octave.
+- Phase displays bus minus reference on the mono sum. Each point needs at least five aligned windows above −60 dBFS in both inputs and magnitude-squared coherence of at least 0.72. The circular angle is weighted by the cross spectrum. Pink points indicate a drop greater than 3 dB relative to the sum of input powers.
+- The 180 ms scope triggers on an onset in the bus labelled Kick. Free run means no qualifying onset. Purple is the sample sum. Sum vs power compares the mean square of the sum with the sum of the mean squares. Equal, identical signals score +3.01 dB and a perfect null reaches the −90 dB display floor. Positive lag means the bus trails the reference. Lag is withheld for weak or ambiguous matches within ±12 ms. Do not realign independent notes solely from this estimate.
+- Masking displays up to six seconds of shared energy across 64 log bands. Gold ticks flag energy rises above 6 dB. The hover percentage counts slices above −48 dBFS. The onset view allocates each FFT bin by its fractional overlap with the display bands. Adjacent low bands share resolution within the short 2,048-sample window. Use Spectrum or Phase for sub detail.
+
+The MCP phase report uses a separate 8,192-sample stream. It requires five valid observations at the shared peak frequency and circular concentration of at least 0.85. It can legitimately differ from the editor.
 
 ## Tonal calibration and Auto Mix
 
-Monitor, Balance and imported WAV/AIFF files use the same ten-band tonal analysis. Low frequencies use 32,768 samples at 44.1/48 kHz and 65,536 at 88.2/96 kHz. The separate timing and phase display still uses 8,192 samples. Reload older references, particularly those above 64 kHz. Select the corresponding file section in seconds, enable Loop average and reset at the start of playback. The curve joins ten estimates.
+Monitor, Balance and imported WAV/AIFF files use the same ten-band tonal analysis. Low frequencies use 32,768 samples at 44.1/48 kHz and 65,536 at 88.2/96 kHz. The phase plot uses these longer windows below 300 Hz. Reload older references, particularly those above 64 kHz. Select the corresponding file section in seconds, enable Loop average and reset at the start of playback. The curve joins ten estimates.
 
 Place Balance on Stereo Out and one Monitor on each independent group. Assign Kick and at least one other role. Avoid counting a Kick twice through a parent Drums group. Check `transport_status` before editing. Start a repeating passage with all groups active. Use `auto_mix` with `action=preview` and inspect each change. Only after approval, call `apply_preview` with the returned ID within 120 seconds in the same process during playback. Direct apply is disabled. Read `mix_state` and the returned status. If the check fails, verify rollback. Use `auto_mix` with `action=undo` before closing the session or Reset mix on an active Monitor.
 
@@ -125,7 +138,7 @@ Check how kick and bass interact, then listen to what changes across the full mi
 
 | Component | Placement | What you can check |
 | --- | --- | --- |
-| **Cubase Monitor** | One insert per selected track or group | Aligned spectra, relative phase and overlap from 20 to 300 Hz |
+| **Cubase Monitor** | One insert per selected track or group | Full-range spectrum and overlap, phase from 20 to 300 Hz |
 | **Cubase Balance** | Last insert on Stereo Out | Ten-band reference comparison, vectorscope, stereo balance, mono loss, LUFS and true peak |
 | **Cubase Bridge** | Optional local Python process | Compare captures, summarize master warnings and send notes to individual instances |
 
@@ -168,16 +181,16 @@ Amber marks a difference above 3 dB in channel level or mono loss above 6 dB. Ea
 
 1. Insert **Cubase Monitor** on the kick and bass channels. Choose the point in each signal chain you want to measure, for example after the bass sidechain processor.
 2. Set **Bus** to **Kick** on the first instance and **Bass** on the second. Bus labels identify instances without changing audio routing.
-3. Start playback. In the bass window, select **Kick** under **Reference**. Look for **Aligned** before interpreting the comparison.
+3. Start playback. In the bass window, select **Kick** under **Reference**. Wait for the amber reference name before interpreting the comparison.
 
 Only the tracks you want to inspect need an insert. The first three views work without Python or an AI client.
 
 | View | What to look for |
 | --- | --- |
-| **Spectrum** | Follow the mint bus curve and amber reference curve from 20 to 300 Hz. Check where their peaks fall relative to each other. |
+| **Spectrum** | Follow the mint bus curve and amber reference curve from 20 Hz to 20 kHz. Check where their peaks fall relative to each other. |
 | **Phase** | Read the angle of the bus relative to the reference at each frequency. The plot omits points where either mono signal falls below −60 dBFS. |
-| **Masking** | Find frequencies where both tracks carry energy. The curve shows the lower of the two levels at each frequency. A peak is a cue to listen, not proof of audible masking. |
-| **AI Analysis** | Read the latest note sent by your MCP client to this instance. The note leaves the mix unchanged. |
+| **Masking** | Find frequencies where both tracks carry energy. The heatmap tracks the lower of the two band levels over time. A peak is a cue to listen, not proof of audible masking. |
+| **MCP** | Read the latest note sent by your MCP client to this instance. The note leaves the mix unchanged. |
 
 **Try it in a session.** Loop a section where the bass sustains through a kick hit. Compare the overlap with bass ducking enabled and bypassed. If the overlap drops, listen for whether the kick comes through more clearly and whether the bass still carries the groove.
 
@@ -236,7 +249,7 @@ The listener remains active after the first capture. It holds up to 256 frames p
 | --- | --- |
 | `master_check` | Review a Master ID over up to five seconds. Rank persistent deviations first, report Side energy, channel bias, mono loss and held true peak, and count frames with negative stereo or sub correlation. The duration may include time before the capture. |
 | `spectrum` | Read a recent FFT magnitude range up to 20 kHz or Nyquist. Magnitudes use 0.5 dB steps. The separate mono phase array starts at bin 0 and covers bins 0–255. Multiply bin index by sample rate / 8192 for Hz. |
-| `mix_review` | Compare 2–12 IDs in one project. Returns the strongest common bin for each pair, the median shared peak and phase when available. Matches require the same project sample and rate, received within 500 ms. Very short loops can repeat positions. |
+| `mix_review` | Compare 2–12 IDs in one project. Returns the strongest common bin for each pair, the median shared peak and circular phase when stable. Matches require the same project sample and rate, received within 500 ms. Very short loops can repeat positions. |
 | `trend` | Inspect up to 15 seconds of recent levels, attack and correlation. |
 | `key_candidates` | Rank major/minor candidates from spectral peaks. Scores are heuristic. The dominant 30–500 Hz peak in meters can be a harmonic, not the fundamental. |
 | `snapshot` | Measure A then B over equivalent passages. Compare peak, median RMS and band changes in dB. |
@@ -269,7 +282,7 @@ Test Stop first. The bridge reports MIDI transmission only. It cannot confirm th
 <details>
 <summary><strong>Signal processing and synchronization</strong></summary>
 
-Each instance passes audio through unchanged. A background thread analyzes 8,192-sample Hann-windowed FFT frames. At 44.1 kHz, each frame covers about 186 ms. The five RMS bands span 20–60 Hz, 60–120 Hz, 120–300 Hz, 300 Hz–4 kHz and 4–20 kHz.
+With all mix corrections disabled, the Monitor passes audio through unchanged. A background thread analyzes 8,192-sample Hann-windowed FFT frames. At 44.1 kHz, each frame covers about 186 ms. The five RMS bands span 20–60 Hz, 60–120 Hz, 120–300 Hz, 300 Hz–4 kHz and 4–20 kHz.
 
 Instances share recent spectra in the same VST3 module and host process. The comparison requires matching sample rates and the same project start sample for each frame. It does not compensate for differences in routing latency. Choose tracks from the same project.
 

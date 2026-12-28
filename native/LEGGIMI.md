@@ -1,16 +1,28 @@
-# Cubase Native 1.3.0 RC9 per macOS
+# Cubase Native 1.3.0 RC10 per macOS
 
-[Scarica lo ZIP Universal](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52343559704/artifacts/18071328471) · [Build e test](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52343559704)
+[Scarica lo ZIP Universal](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52358046735/artifacts/18075709531) · [Build e test](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52358046735)
 
-Salva il progetto, chiudi Cubase ed estrai lo ZIP. Verifica lo SHA-256 di Cubase-Native-RC9-Universal.pkg prima di aprirlo.
+Salva il progetto, chiudi Cubase ed estrai lo ZIP. Verifica lo SHA-256 di Cubase-Native-RC10-Universal.pkg prima di aprirlo.
 
-`3b8de46c7355690ee65adb9ed79c66cac62545c0739b52a82109f76375297a63`
+`d986b9eabb1d657f4a091c5efd06d365f0d2ee0a8e186cd7a57899e7530a176e`
 
-Servono Python 3.9 o successivo in `/usr/bin/python3` e un profilo compatibile. Il pacchetto è privo di firma Developer ID e notarizzazione Apple. Il programma salva una copia della configurazione modificata in ~/.codex/backup-CN6-*. Il backup non ripristina i VST3. Riavvia il client MCP e verifica che bridge_status mostri 1.3.0-rc9.
+Servono Python 3.9 o successivo in `/usr/bin/python3` e un profilo compatibile. Il pacchetto è privo di firma Developer ID e notarizzazione Apple. Il programma salva una copia della configurazione modificata in ~/.codex/backup-CN6-*. Il backup non ripristina i VST3. Riavvia il client MCP e verifica che bridge_status mostri 1.3.0-rc10.
+
+## Monitor RC10
+
+[Immagini di collaudo con segnali sintetici](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52358046735/artifacts/18076553126)
+
+1. Inserisci un Monitor sul kick e uno sul basso. Assegna i ruoli Kick e Bass. Nel Monitor del basso seleziona Kick in Reference. Usa un solo progetto.
+2. In Spectrum scegli 20–300 Hz. Hold mantiene i picchi. Freeze congela la lettura. Clear cancella la cronologia visiva. Reset mix agisce invece sul suono.
+3. In Phase i punti indicano la fase del bus meno quella della reference, in mono. Occorrono almeno cinque finestre allineate sopra −60 dBFS e coerenza al quadrato di almeno 0,72. Un vuoto indica dati insufficienti. Il colore rosa segnala una perdita superiore a 3 dB rispetto alla somma delle potenze.
+4. L’oscilloscopio mostra 180 ms. Kick trigger indica un attacco rilevato. In Free run manca un attacco affidabile. La curva viola rappresenta la somma campione per campione. Due segnali identici danno +3,01 dB rispetto alla somma delle potenze. Lag positivo indica che il bus è in ritardo. Se il confronto è ambiguo entro ±12 ms, la stima viene nascosta.
+5. In Masking le tacche oro indicano attacchi. La percentuale indica quanto spesso entrambe le tracce superano −48 dBFS nella banda. Le finestre brevi privilegiano il tempo. Per il sub usa Spectrum o Phase.
+
+Il report MCP usa finestre da 8.192 campioni e omette l’angolo quando le misure sono instabili. Il grafico Phase usa finestre più lunghe. Le misure possono differire. Il timer grafico punta a 60 Hz. Le prestazioni effettive dipendono dal sistema.
 
 ## Primo confronto
 
-Ricarica la reference, soprattutto sopra i 64 kHz. Indica in secondi l'inizio e la fine del chorus prima dell'importazione. Attiva Loop average, avvia il passaggio equivalente e azzera i meter. Il profilo tonale usa dieci bande. Per le basse usa 32.768 campioni a 44,1 e 48 kHz e 65.536 a 88,2 e 96 kHz. Il grafico di fase resta separato.
+Ricarica la reference, soprattutto sopra i 64 kHz. Indica in secondi l'inizio e la fine del chorus prima dell'importazione. Attiva Loop average, avvia il passaggio equivalente e azzera i meter. Il profilo tonale usa dieci bande. Per le basse usa 32.768 campioni a 44,1 e 48 kHz e 65.536 a 88,2 e 96 kHz. Il grafico di fase usa queste stesse lunghezze.
 
 ## Anteprima e ripristino
 
