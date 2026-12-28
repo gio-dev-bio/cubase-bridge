@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(CubaseBridge VERSION 0.3.0 LANGUAGES C CXX)
+project(CubaseBridge VERSION 1.3.10 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 include(FetchContent)
 FetchContent_Declare(JUCE URL https://codeload.github.com/juce-framework/JUCE/tar.gz/refs/tags/8.0.6
@@ -31,7 +31,7 @@ add_executable(AnalysisChecks EXCLUDE_FROM_ALL analysis_test.cpp)
 target_link_libraries(AnalysisChecks PRIVATE lufs)
 target_compile_options(AnalysisChecks PRIVATE -UNDEBUG)
 
-juce_add_plugin(Rack VERSION 0.5.1 COMPANY_NAME gio-dev-bio BUNDLE_ID io.github.gio-dev-bio.cubaserack
+juce_add_plugin(Rack VERSION 1.3.10 COMPANY_NAME gio-dev-bio BUNDLE_ID io.github.gio-dev-bio.cubaserack
  PLUGIN_MANUFACTURER_CODE Gdbi PLUGIN_CODE CbR1 FORMATS VST3 PRODUCT_NAME "Cubase Rack")
 target_sources(Rack PRIVATE Rack.cpp)
 target_compile_definitions(Rack PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=1 JUCE_VST3_CAN_REPLACE_VST2=0)

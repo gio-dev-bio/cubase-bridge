@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/native10.yml','native/*.py','native/tests/*.py','Panel.h','PhaseLab.h','phase_test.cpp','gui_test.cpp','Meter.h','MonitorMix.h','mix_test.cpp','CMakeLists.txt','Tonal.h','Analysis.h','BalancePanel.h','Reference.h','Monitor.cpp','verifica_wav.cpp','Verifica.cmake','native/engine.py','make_fixtures.py']
+    paths: ['.github/workflows/native10.yml','native/postinstall','native/preinstall','native/*.py','native/tests/*.py','Panel.h','PhaseLab.h','phase_test.cpp','gui_test.cpp','Meter.h','MonitorMix.h','mix_test.cpp','CMakeLists.txt','Tonal.h','Analysis.h','BalancePanel.h','Reference.h','Monitor.cpp','verifica_wav.cpp','Verifica.cmake','native/engine.py','make_fixtures.py']
 permissions:
   contents: read
 jobs:
@@ -35,19 +35,31 @@ jobs:
             lipo "root/$p/Contents/MacOS/Cubase $n" -verify_arch x86_64 arm64
             codesign --force --sign - --timestamp=none "root/$p"
             codesign --verify --deep "root/$p"
+            test "$(plutil -extract CFBundleVersion raw -o - "root/$p/Contents/Info.plist")" = 1.3.10
+            grep -Eq '"Version" *: *"1[.]3[.]10"' "root/$p/Contents/Resources/moduleinfo.json"
           done
           mkdir -p RC10/scripts
-          cp native/launch.sh native/server.py native/control_config.py native/studio.py native/transport.py native/registry.py native/bridge.py native/compact.py native/automix.py native/engine.py native/midi_link.py native/preinstall native/install.py native/rack_tools.py native/identity.py native/CN_Transport.js RC10/scripts/
-          chmod 755 RC10/scripts/preinstall
-          pkgbuild --root root --scripts RC10/scripts --identifier it.bayaka.cubasenative.unified --version 1.3.0.10 --install-location /Library/Audio/Plug-Ins/VST3 Cubase-Native-RC10-Universal.pkg
-          pkgutil --expand-full Cubase-Native-RC10-Universal.pkg check
+          (cd root && shasum -a 256 Cubase*/Contents/MacOS/Cubase* Cubase*/Contents/Info.plist Cubase*/Contents/Resources/moduleinfo.json) > RC10/scripts/plugins.sha256
+          test "$(wc -l < RC10/scripts/plugins.sha256)" -eq 9
+          cp native/launch.sh native/server.py native/control_config.py native/studio.py native/transport.py native/registry.py native/bridge.py native/compact.py native/automix.py native/engine.py native/midi_link.py native/preinstall native/postinstall native/install.py native/rack_tools.py native/identity.py native/CN_Transport.js RC10/scripts/
+          chmod 755 RC10/scripts/preinstall RC10/scripts/postinstall
+          pkgbuild --root root --scripts RC10/scripts --identifier it.bayaka.cubasenative.unified --version 1.3.10 --install-location /Library/Audio/Plug-Ins/VST3 Cubase-Native-RC10-1.3.10-Universal.pkg
+          pkgutil --expand-full Cubase-Native-RC10-1.3.10-Universal.pkg check
           diff -qr root check/Payload
           test -x check/Scripts/preinstall
-          shasum -a 256 Cubase-Native-RC10-Universal.pkg
+          test -x check/Scripts/postinstall
+          mkdir -p sandbox/Library/Audio/Plug-Ins
+          ditto check/Payload sandbox/Library/Audio/Plug-Ins/VST3
+          sed "s|^cd /Library/|cd $PWD/sandbox/Library/|" check/Scripts/postinstall > check/Scripts/test-install
+          sh check/Scripts/test-install dummy dummy /
+          printf 'old' > 'sandbox/Library/Audio/Plug-Ins/VST3/Cubase Monitor.vst3/Contents/MacOS/Cubase Monitor'
+          if sh check/Scripts/test-install dummy dummy / > mismatch.log 2>&1; then exit 1; fi
+          grep 'Cubase Monitor: FAILED' mismatch.log
+          shasum -a 256 Cubase-Native-RC10-1.3.10-Universal.pkg
       - uses: actions/upload-artifact@v4
         with:
-          name: Cubase-Native-RC10-Universal
-          path: Cubase-Native-RC10-Universal.pkg
+          name: Cubase-Native-RC10-1.3.10-Universal
+          path: Cubase-Native-RC10-1.3.10-Universal.pkg
 
       - uses: actions/upload-artifact@v4
         with:

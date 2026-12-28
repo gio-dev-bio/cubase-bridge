@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+[ "$3" = "/" ] || exit 1
+manifest="$(/usr/bin/dirname "$0")/plugins.sha256"
+cd /Library/Audio/Plug-Ins/VST3
+/usr/bin/shasum -a 256 -c "$manifest" || {
+    echo 'RC10 installation incomplete. Check the VST3 files listed above.' >&2
+    exit 1
+}
