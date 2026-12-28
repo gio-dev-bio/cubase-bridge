@@ -228,7 +228,10 @@ public:
       return history;
     };
     auto x=make(1),y=make(2);
-    a=x.back();b=y.back();selected="Bass";
+    a=x.back();b=y.back();selected="demo";
+    bus.setSelectedItemIndex(a->role,dontSendNotification);
+    ref.addItem("Bass / demo",2);
+    ref.setSelectedId(2,dontSendNotification);
     for(int i=19;i>=0;--i)pairs.emplace_back(x[i],y[i]);
     for(int i=0;i<20;++i)for(int j=0;j<8;++j){
       Row r; r.attack=x[i]->slices[j].attack;
@@ -433,11 +436,11 @@ public:
       text("Gold ticks = onsets      Shared energy:   -72 dBFS",73,497,395,14,dim);
       for(int i=0;i<130;++i){g.setColour(i<71?bg.interpolatedWith(mint,i/71.f):mint.interpolatedWith(hot,(i-71)/59.f));g.fillRect(470+i,503,1,10);}
       text("-24 dBFS    /    Overlap is not proof of masking",610,497,422,14,dim);
-      if(hover&&!heat.empty()){
+      if(hover&&!heat.empty() && mouseY>=174 && mouseY<174+heat.size()*dy){
         int i=std::clamp(int((mouseY-174)/dy),0,int(heat.size())-1);
         auto &row=heat[heat.size()-1-i];
         text(String(hz,0)+" Hz    "+String(row.level[pick],1)+" dBFS    "+String(int(100*active/heat.size()))+"% > -48 dBFS   "+(row.attack?"Attack":"Body"),387,135,573,15,ink);
-      }else text("Shared energy  /  6 s   •   "+String(attacks)+" onset frames",432,136,482,14,dim);
+      }else text("Shared energy  /  6 s   /   "+String(attacks)+" onset frames",432,136,482,14,dim);
     }
     StringArray namesM{"SAMPLE PEAK","RMS","L/R CORRELATION","TRUE PEAK","LOUDNESS M"};
     double vals[]{a?a->stats.peak:-120,a?a->stats.rms:-120,a?a->stats.corr:-120,levels.tp,levels.m};

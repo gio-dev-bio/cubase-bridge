@@ -31,6 +31,10 @@ int main(){
         View u,v;
         a.push(x,snap,u);b.push(y,snap,v);
         if(u.ready){
+          if(sr==44100){
+            for(int j=4;j<=8;++j)
+              require(u.slices[3].level[j]>-60,"fractional low-band integration");
+          }
           require(std::abs(u.magnitude[32]-.25)<.001,"amplitude");
           stat.add(u.fine[32],v.fine[32]);
         }

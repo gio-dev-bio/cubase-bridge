@@ -63,10 +63,17 @@ struct Analyzer {
         for(int i=1024;i<2048;++i)energy+=p[i]*p[i];
         fft(p,2048,small);
         for(int k=1;k<1024;++k){
-          double freq=rate*k/2048;
-          if(freq<20||freq>=20000)continue;
-          int j=std::clamp(int(H*std::log(freq/20)/std::log(1000.)),0,H-1);
-          sl.level[j]+=(tmp[k*2]*tmp[k*2]+tmp[k*2+1]*tmp[k*2+1])/1.5f;
+          const double step=rate/2048.;
+          const double lo=std::max(20.,(k-.5)*step),hi=std::min(20000.,(k+.5)*step);
+          if(hi<=lo)continue;
+          const float power=(tmp[k*2]*tmp[k*2]+tmp[k*2+1]*tmp[k*2+1])/1.5f;
+          int j=std::clamp(int(H*std::log(lo/20)/std::log(1000.)),0,H-1);
+          for(;j<H;++j){
+            double edge=hzAt((j+1.)/H);
+            double width=std::min(hi,edge)-std::max(lo,hzAt(j/double(H)));
+            if(width>0)sl.level[j]+=power*float(width/step);
+            if(edge>=hi)break;
+          }
         }
       }
       double level=db(std::sqrt(energy/2048));
