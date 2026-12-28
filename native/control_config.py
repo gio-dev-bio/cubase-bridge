@@ -7,7 +7,7 @@ TOOLS = [
     "bridge_status", "rack_list", "rack_identify", "rack_set_label", "rack_parameters", "rack_edit",
     "rack_bypass", "rack_undo", "meters", "spectrum", "mix_review",
     "project_review", "rack_batch", "fabfilter_map", "session_cost",
-    "compare_pass", "project_memory", "master_check", "mid_side", "mix_state",
+    "compare_pass", "project_memory", "master_check", "mid_side", "mix_state", "auto_mix", "apply_preview",
 ]
 
 
@@ -29,3 +29,4 @@ def configuration():
 
 if __name__ == "__main__":
     print(configuration())
+

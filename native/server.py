@@ -24,7 +24,7 @@ def cubase_live_racks():
 def bridge_status():
     """Report transport, permissions, rack count and optional audio receiver state."""
     d=rack_tools.directory
-    return dict(version='1.3.0-rc8',transport='stdio',mode=automix.mode,racks=len(rack_tools.discover()),
+    return dict(version='1.3.0-rc9',transport='stdio',mode=automix.mode,racks=len(rack_tools.discover()),
                 mailbox_exists=d.is_dir(),mailbox_writable=os.access(d,os.W_OK),listener=bool(engine.listener and engine.listener.is_alive()),
                 monitor_frames=len(automix.current()),midi=transport.link is not None,midi_error=transport.error)
 
@@ -43,6 +43,10 @@ def call(name,args):
         raise ValueError('Usa il profilo cubase_control per il trasporto')
     if transport_write(name) or name in ('rack_set_label','rack_edit','rack_bypass','rack_undo','apply_preview','set_mid_side') or (name=='auto_mix' and args.get('action','preview')!='preview'):
         if automix.mode!='Control': raise ValueError('Control richiesto all’avvio del server')
+    if name=='apply_preview' or (name=='auto_mix' and args.get('action')=='undo'):
+        if name=='apply_preview' and not transport.ready()['playing']:
+            raise ValueError('Avvia la riproduzione')
+        if name=='auto_mix': transport.ready()
     if name=='rack_edit':
         rows=args['changes']
         if any(set(r)!={'id','expected','value'} for r in rows) or len({r['id'] for r in rows})!=len(rows): raise ValueError('Cambi duplicati o incompleti')
@@ -60,7 +64,7 @@ def respond(m):
     if not isinstance(p,dict):return dict(base,error=dict(code=-32602,message='Invalid params'))
     if method=='initialize':
         v=p.get('protocolVersion')
-        result=dict(protocolVersion=v if v in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-06-18',capabilities={'tools':{}},serverInfo=dict(name='cubase-native',version='1.3.0-rc8'))
+        result=dict(protocolVersion=v if v in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-06-18',capabilities={'tools':{}},serverInfo=dict(name='cubase-native',version='1.3.0-rc9'))
     elif method=='ping':result={}
     elif method=='tools/list':result={'tools':list(specs.values())}
     elif method in ('resources/list','prompts/list','resources/templates/list'):result={method.split('/')[0] if 'templates' not in method else 'resourceTemplates':[]}

@@ -2,6 +2,7 @@ using namespace juce;
 class MonitorPanel final : public AudioProcessorEditor, private Timer {
   Monitor &owner;
   ComboBox bus, ref;
+  TextButton clearMix{"Reset mix"};
   TextButton tabs[4];
   int page = 0, tick = 0;
   StringArray ids, names;
@@ -14,6 +15,10 @@ class MonitorPanel final : public AudioProcessorEditor, private Timer {
   const Colour mint{0xff65eac6}, gold{0xffffbf63}, ink{0xffeef3f6},
       dim{0xffa4afb8}, line{0xff31383f};
   void timerCallback() override {
+    bool wet=owner.requested.load()!=0;
+    clearMix.setEnabled(wet);
+    clearMix.setButtonText(wet?"Auto Mix active / Reset mix":"Auto Mix off");
+    bus.setEnabled(!wet);
     bus.setSelectedItemIndex(owner.role->getIndex(), dontSendNotification);
     StringArray next, labels;
     bool refreshList = false;
@@ -86,7 +91,13 @@ class MonitorPanel final : public AudioProcessorEditor, private Timer {
 public:
   explicit MonitorPanel(Monitor &m) : AudioProcessorEditor(m), owner(m) {
     setOpaque(true);
-    setSize(820, 570);
+    setSize(820, 614);
+    addAndMakeVisible(clearMix);
+    clearMix.setBounds(22,574,250,30);
+    clearMix.onClick=[this] {
+      owner.requested=0;
+      owner.updateHostDisplay(AudioProcessor::ChangeDetails().withNonParameterStateChanged(true));
+    };
     bus.addItemList(m.roles, 1);
     ref.addItem("Off", 1);
     ref.setSelectedId(1, dontSendNotification);
@@ -263,3 +274,4 @@ public:
 juce::AudioProcessorEditor *Monitor::createEditor() {
   return new MonitorPanel(*this);
 }
+

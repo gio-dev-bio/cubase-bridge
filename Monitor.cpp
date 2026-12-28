@@ -1,4 +1,6 @@
 #include "Tonal.h"
+#include "MonitorMix.h"
+#include <sstream>
 #include <deque>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
@@ -22,6 +24,23 @@ class Monitor final : public juce::AudioProcessor, private juce::Thread {
   std::atomic<bool> scopeEnabled{false};
   ScopeTrace scope;
   bool scopeReady = false;
+#endif
+#if !CB_MASTER
+  std::atomic<MonitorMix::Word> requested{0};
+  MixRamp ramp;
+  void readMix(const juce::File &file,int roleIndex) {
+    if(!file.existsAsFile() || file.getSize()>160) return;
+    std::istringstream input(file.loadFileAsString().toStdString());
+    std::string bus;
+    long long expiry=0;
+    MonitorMix::Word expectedWord=0,nextWord=0;
+    if(!(input>>bus>>expiry>>expectedWord>>nextWord)) return;
+    auto now=juce::Time::currentTimeMillis();
+    if(expiry<now || expiry>now+2000 || roleIndex==0 ||
+       bus!=roles[roleIndex].toStdString() || roleIndex!=role->getIndex() ||
+       !MonitorMix::valid(nextWord)) return;
+    requested.compare_exchange_strong(expectedWord,nextWord);
+  }
 #endif
   Target target;
   Reading reading;
@@ -62,6 +81,9 @@ public:
   void prepareToPlay(double, int) override {
     stopThread(-1);
     queue.reset();
+#if !CB_MASTER
+    ramp={};
+#endif
     pos = 0;
     slot = -1;
     expected = -1;
@@ -71,6 +93,12 @@ public:
   void processBlock(juce::AudioBuffer<float> &b, juce::MidiBuffer &) override {
     if (!b.getNumChannels())
       return;
+#if !CB_MASTER
+    juce::ScopedNoDenormals noDenormals;
+    auto word=requested.load();
+    ramp.process(b.getWritePointer(0),b.getNumChannels()==2?b.getWritePointer(1):nullptr,
+                 b.getNumSamples(),word,getSampleRate());
+#endif
     long long start = -1;
     bool cycling=false;
     if(auto *ph=getPlayHead())
@@ -107,6 +135,9 @@ public:
         f.role = role->getIndex();
         f.seq = seq;
         f.cycling=cycling;
+#if !CB_MASTER
+        if(pos==0) f.mixWord=word;
+#endif
       }
       pos += n;
       off += n;
@@ -125,8 +156,10 @@ public:
     juce::dsp::WindowingFunction<float> window(
         N, juce::dsp::WindowingFunction<float>::hann);
     Analysis analysis;
-#if CB_MASTER
     TonalBank bank;
+#if !CB_MASTER
+    auto command=juce::File::getSpecialLocation(juce::File::userHomeDirectory)
+       .getChildFile("Library/Application Support/CubaseBridge").getChildFile(id+".mix");
 #endif
     std::array<float, 2 * N> buf{};
     Snapshot storage;
@@ -155,6 +188,8 @@ public:
       view->time = juce::Time::getMillisecondCounterHiRes();
       std::array<double, 5> bands{};
       double ll = 0, rr = 0, lr = 0;
+      Profile pm{},ps{};
+      std::array<std::complex<float>,N/2> leftBins{};
       for (int channel = 0; !s.silent && channel < f.channels; ++channel) {
         const auto *ch = channel == 0 ? &f.l : &f.r;
         const float weight = f.channels == 1 ? 1.f : .5f;
@@ -165,6 +200,13 @@ public:
           std::complex<float> c(buf[2 * k], buf[2 * k + 1]);
           const double hz = k * f.rate / N;
           const float power = std::norm(c);
+          if(f.channels==2) {
+            if(channel==0) leftBins[k]=c;
+            else if(int band=bandIndex(hz);band>=0) {
+              pm[band]+=std::norm(leftBins[k]+c);
+              ps[band]+=std::norm(leftBins[k]-c);
+            }
+          }
           if (hz >= 20 && hz < 120 && k < int(view->mid.size())) {
             if (ch == &f.l)
               ll += power;
@@ -186,15 +228,12 @@ public:
         }
       }
       Reading data;
-#if CB_MASTER
       if(analysis.next!=f.start || analysis.seq!=f.seq || analysis.lastRate!=f.rate ||
          target.reset.load()) bank.clear();
       Profile tonalPower{};
       bank.push(f.l.data(),f.channels==2?f.r.data():nullptr,f.rate,tonalPower);
       analysis.process(f,*view,data,target,&tonalPower,f.cycling);
-#else
-      analysis.process(f,*view,data,target);
-#endif
+
       if (f.channels == 2 && std::min(ll, rr) > 1e-8 * (ll + rr) && (ll + rr) > 1e-6 * N * N) {
         data.hasSub = true;
         data.subCorr = lr / std::sqrt(ll * rr);
@@ -213,7 +252,19 @@ public:
       }
 #else
       obj->setProperty("bus", roles[f.role]);
+      obj->setProperty("mix_word",juce::int64(f.mixWord));
+      readMix(command,f.role);
 #endif
+      obj->setProperty("channels",f.channels);
+      if(f.channels==2) {
+        juce::Array<juce::var> mids,sides;
+        for(int z=0;z<10;++z){
+          mids.add(db(std::sqrt(pm[z]/3.)/N));
+          sides.add(db(std::sqrt(ps[z]/3.)/N));
+        }
+        obj->setProperty("mid_db",juce::var(mids));
+        obj->setProperty("side_db",juce::var(sides));
+      }
       obj->setProperty("start", juce::String(f.start));
       obj->setProperty("lufs_m", data.m);
       obj->setProperty("lufs_s", data.s);
@@ -317,6 +368,9 @@ public:
   void getStateInformation(juce::MemoryBlock &b) override {
     juce::MemoryOutputStream out(b, false);
     out.writeInt(role->getIndex());
+#if !CB_MASTER
+    out.writeInt64(juce::int64(requested.load()));
+#endif
 #if CB_MASTER
     std::lock_guard<std::mutex> l(target.mutex);
     out.writeBool(target.learned);
@@ -347,6 +401,15 @@ public:
         x=v>=1 && v<=9 ? v : 0.;
       }
       target.reset=true;
+    }
+#endif
+#if !CB_MASTER
+    if(n==4 || n==12) {
+      juce::MemoryInputStream state(p,n,false);
+      *role=juce::jlimit(0,roles.size()-1,state.readInt());
+      auto saved=n==12 ? MonitorMix::Word(state.readInt64()) : 0;
+      requested=MonitorMix::valid(saved)?saved:0;
+      return;
     }
 #endif
     if (n == 4)

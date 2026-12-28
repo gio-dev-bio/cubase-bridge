@@ -7,7 +7,7 @@
 struct TonalBank {
   static constexpr int hop=Frame::N, size=4*hop;
   static_assert(hop==8192);
-  juce::dsp::FFT fine{15}, fast{13};
+  juce::dsp::FFT fine{15}, deep{16}, fast{13};
   std::vector<float> history[2],work;
   struct Bin {int lo,hi; double left,right;};
   struct Plan {
@@ -37,12 +37,12 @@ struct TonalBank {
       }
     }
   };
-  Plan low{size},high{hop};
+  Plan low{size},extended{2*size},high{hop};
   int filled=0;
   double rate=0;
   bool stereo=false;
-  TonalBank():work(2*size) {
-    for(auto &v:history) v.resize(size);
+  TonalBank():work(4*size) {
+    for(auto &v:history) v.resize(2*size);
   }
   void clear(){filled=0;}
   static void distribute(Profile &p,double f,double power) {
@@ -60,7 +60,7 @@ struct TonalBank {
   }
   void transform(const float *src, const Plan &plan,Profile &p) {
     for(int i=0;i<plan.n;++i) work[i]=src[i]*plan.window[i];
-    (plan.n==size?fine:fast).performRealOnlyForwardTransform(work.data(),true);
+    (plan.n==size?fine:(plan.n==hop?fast:deep)).performRealOnlyForwardTransform(work.data(),true);
     for(int k=1;k<plan.n/2;++k) {
       const auto &b=plan.bins[k];
       double re=work[2*k],im=work[2*k+1],e=re*re+im*im;
@@ -72,18 +72,20 @@ struct TonalBank {
     p={};
     if(rate!=sr || stereo!=(r!=nullptr)) {
       clear(); rate=sr; stereo=r!=nullptr;
-      low.setup(sr); high.setup(sr);
+      low.setup(sr); extended.setup(sr); high.setup(sr);
     }
     for(int ch=0;ch<(stereo?2:1);++ch) {
       auto &v=history[ch];
       std::move(v.begin()+hop,v.end(),v.begin());
       std::copy_n(ch?r:l,hop,v.end()-hop);
     }
-    if(filled<4) ++filled;
-    if(filled<4) return false;
+    int frames=sr>64000 ? 8:4;
+    if(filled<frames) ++filled;
+    if(filled<frames) return false;
     for(int ch=0;ch<(stereo?2:1);++ch) {
-      auto *v=history[ch].data();
-      transform(v,low,p);
+      auto *v=history[ch].data()+(8-frames)*hop;
+      transform(v,frames==8?extended:low,p);
+      v+=(frames-4)*hop/2;
       for(int k:{9,11,13,15}) transform(v+k*hop/8,high,p);
     }
     if(stereo) for(auto &x:p) x*=.5;

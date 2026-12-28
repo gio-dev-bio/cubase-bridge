@@ -118,7 +118,7 @@ def plan(rows):
         if any(f["bus"] != p["bus"] or f["rate"] != p["rate"] for _, f in q):
             raise ValueError("Bus cambiato durante la misura")
         if p["bus"] != "Master" and "mix_word" not in p:
-            raise ValueError("Aggiorna Cubase Monitor alla 0.4")
+            raise ValueError("Aggiorna Cubase Monitor alla RC9")
         buses[p["bus"]] = k
     if not {"Kick", "Master"} <= buses.keys() or len(buses) < 3:
         raise ValueError(
@@ -328,6 +328,8 @@ def undo():
 
 
 def run(action="preview", seconds=4.0, preview_id=None):
+    if action=="apply" and not preview_id:
+        raise ValueError("Usa apply_preview con il preview_id approvato")
     if action not in ("preview", "apply", "undo"):
         raise ValueError("Azione sconosciuta")
     if action != "preview" and mode != "Control":
@@ -341,6 +343,8 @@ def run(action="preview", seconds=4.0, preview_id=None):
             result = copy.deepcopy(pending["data"])
             seconds = pending["seconds"]
             live = current()
+            if any(int(p.get("start",-1))<0 for p in live.values() if p["bus"]!="Mix"):
+                raise ValueError("Riproduzione interrotta")
             if live.get(result["master_id"], {}).get("bus") != "Master":
                 raise ValueError("Master cambiato o assente")
             if {k:(v.get("bus"),v.get("rate")) for k,v in live.items()} != pending["identity"]:
@@ -410,7 +414,7 @@ def register(server):
 
     @server.tool()
     def auto_mix(action: str = "preview", seconds: float = 4.0) -> dict:
-        """Preview, apply or undo a first mix on synchronized Monitor groups. For apply enable Control explicitly, use one project, one insert per independent group and a repeating drop. Apply remeasures, changes live audio, then checks a second passage. Save the project manually."""
+        """Preview or undo a mix on synchronized independent Monitor groups. Use apply_preview with the approved ID to apply. Keep playback running."""
         return run(action, seconds)
 
     @server.tool()
@@ -480,4 +484,5 @@ def register(server):
                     change=row,
                 )
             )
+
 

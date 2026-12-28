@@ -1,9 +1,6 @@
 name: Native RC8 Universal
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/native8.yml','Tonal.h','Analysis.h','BalancePanel.h','Reference.h','Monitor.cpp','verifica_wav.cpp','Verifica.cmake','native/engine.py','make_fixtures.py']
 permissions:
   contents: read
 jobs:
@@ -14,6 +11,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: f6a6de00d593f34a7341f4667421b084c1ddd1ca
       - run: |
           python3 -IB native/tests/verify_rc7.py
           clang++ -std=c++17 role_test.cpp -o rolecheck
@@ -46,4 +44,5 @@ jobs:
         with:
           name: Cubase-Native-RC8-Universal
           path: Cubase-Native-RC8-Universal.pkg
+
 

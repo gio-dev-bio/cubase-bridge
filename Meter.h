@@ -11,6 +11,7 @@ struct Frame {
   int role = 0, channels = 2;
   unsigned seq = 0;
   bool cycling=false;
+  unsigned long long mixWord=0;
 };
 
 struct ScopeTrace {

@@ -63,7 +63,7 @@ private:
         for(int j=0;j<10;++j) sum[j]+=energy[j];
       }
     }
-    if(!active || (active+3)*n<sr*3-n) return "Need three seconds of active audio.";
+    if(!active || (active+(sr>64000?7:3))*n<sr*3-n) return "Need three seconds of active audio.";
     result=relativeDb(sum);
     return {};
   }
