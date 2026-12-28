@@ -4,9 +4,40 @@
 static void check(bool valid,const char* message) {
   if(!valid) throw std::runtime_error(message);
 }
+static void transientCheck(int sr) {
+  constexpr int N=Frame::N;
+  std::array<float,N> x{};
+  TonalBank bank;
+  double lo=1e6,hi=-1e6;
+  for(int shift=0;shift<N;shift+=N/8) {
+    bank.clear();
+    double hits=0,base=0;
+    for(int block=0;block<32;++block) {
+      for(int i=0;i<N;++i) {
+        const int t=block*N+i;
+        double v=.04*std::sin(6.283185307179586*55*t/sr);
+        const int pos=t-8*N-shift;
+        if(pos>=0 && pos<16*N && pos%(4*N)<sr/100) {
+          const int k=pos%(4*N);
+          v+=.1*(1-std::cos(6.283185307179586*k/(sr/100-1)))*
+             std::sin(6.283185307179586*1800*k/sr);
+        }
+        x[i]=float(v);
+      }
+      Profile p{};
+      if(bank.push(x.data(),nullptr,sr,p)) {hits+=p[6];base+=p[1];}
+    }
+    check(hits>0 && base>0,"No transient");
+    double ratio=10*std::log10(hits/base);
+    lo=std::min(lo,ratio);hi=std::max(hi,ratio);
+  }
+  std::cout<<sr<<" Hz transient spread "<<(hi-lo)<<" dB"<<std::endl;
+  check(hi-lo<.1,"Transient alignment");
+}
 int main(int argc,char** argv) {
   check(argc==2,"Pass the absolute directory containing the WAVs");
   juce::File root(juce::String::fromUTF8(argv[1]));
+  for(int sr:{44100,48000,88200,96000}) transientCheck(sr);
   Profile flat{};
   for(int rate:{44100,48000,88200,96000})
   for(auto name:{"Flat.wav","Sub6.wav","Kick43.wav","Pink.wav","Sweep.wav","Hits.wav"}) {
