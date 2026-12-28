@@ -234,16 +234,27 @@ def pair(left, right, lo, hi):
         if shared > best:
             best = shared
             delta = None
-            if i < 256 and max(u[4096 + i], v[4096 + i]) < 255:
-                delta = round(
-                    ((u[4096 + i] - v[4096 + i]) * 180 / 127 + 180) % 360 - 180, 1
-                )
             peak = {
                 "hz": round(i * step, 2),
                 "phase_deg": delta,
                 "start": k[1],
                 "shared_db": shared / 2 - 116,
             }
+    if peak and best>112:
+        idx=round(peak["hz"]/step)
+        angles=[]
+        if idx<256:
+            for k in common:
+                u,v=x[k][1]["fft"],y[k][1]["fft"]
+                if min(u[idx],v[idx])<=112 or 255 in (u[4096+idx],v[4096+idx]):
+                    continue
+                angles.append((u[4096+idx]-v[4096+idx])*math.pi/127)
+        peak["phase_windows"]=len(angles)
+        if len(angles)>=5:
+            z=sum(complex(math.cos(d),math.sin(d)) for d in angles)/len(angles)
+            peak["phase_concentration"]=round(abs(z),3)
+            if abs(z)>=.85:
+                peak["phase_deg"]=round(math.degrees(math.atan2(z.imag,z.real)),1)
     return {
         "status": "aligned",
         "windows": len(common),

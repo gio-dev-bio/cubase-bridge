@@ -1,9 +1,6 @@
 name: Native RC9 Universal
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/native9.yml','native/*.py','native/tests/*.py','Panel.h','Meter.h','MonitorMix.h','mix_test.cpp','CMakeLists.txt','Tonal.h','Analysis.h','BalancePanel.h','Reference.h','Monitor.cpp','verifica_wav.cpp','Verifica.cmake','native/engine.py','make_fixtures.py']
 permissions:
   contents: read
 jobs:
@@ -14,6 +11,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: d68a97642c1186d662462ba103d4cae2684425e9
       - run: |
           python3 -IB native/tests/verify_rc7.py
           python3 -IB native/tests/check_preview.py

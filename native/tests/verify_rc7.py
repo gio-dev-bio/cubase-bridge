@@ -20,9 +20,9 @@ with tempfile.TemporaryDirectory() as d:
     assert {r['label'] for r in rt.discover()}=={'Manual','Sub','KICK DRY','Bass'}
     cfg=home/'.codex/config.toml'
     cfg.parent.mkdir()
-    cfg.write_text('[mcp_servers.cubase_control]\ncommand = "/bin/sh"\nargs = ["/example/CubaseNative-RC6-Cycle/launch.sh", "--control"]\n')
+    cfg.write_text('[mcp_servers.cubase_control]\ncommand = "/bin/sh"\nargs = ["/example/CubaseNative-RC9-Cycle/launch.sh", "--control"]\n')
     install.install(home)
-    assert 'RC9-Cycle' in cfg.read_text()
+    assert 'RC10-Cycle' in cfg.read_text()
     first=cfg.read_bytes()
     install.install(home)
     assert cfg.read_bytes()==first

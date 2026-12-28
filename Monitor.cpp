@@ -1,4 +1,5 @@
 #include "Tonal.h"
+#include "PhaseLab.h"
 #include "MonitorMix.h"
 #include <sstream>
 #include <deque>
@@ -10,11 +11,12 @@ namespace {
 using namespace juce;
 struct Stream {
   String name;
-  std::deque<std::shared_ptr<const DisplayFrame>> frames;
+  std::deque<std::shared_ptr<const lab::View>> frames;
 };
 std::mutex guard;
 std::map<String, Stream> streams;
 unsigned streamRevision = 0;
+std::atomic<int> viewers{0};
 } // namespace
 
 class Monitor final : public juce::AudioProcessor, private juce::Thread {
@@ -158,6 +160,7 @@ public:
     Analysis analysis;
     TonalBank bank;
 #if !CB_MASTER
+    lab::Analyzer scopeAnalyzer;
     auto command=juce::File::getSpecialLocation(juce::File::userHomeDirectory)
        .getChildFile("Library/Application Support/CubaseBridge").getChildFile(id+".mix");
 #endif
@@ -333,7 +336,12 @@ public:
       if (capture)
         trace.capture(f);
 #else
-      auto display = std::make_shared<DisplayFrame>(compact(*view));
+      auto display = std::make_shared<lab::View>();
+      if(viewers.load()>0) scopeAnalyzer.push(f,*view,*display);
+      else {
+        scopeAnalyzer.reset();
+        static_cast<DisplayFrame&>(*display)=compact(*view);
+      }
 #endif
       queue.finishedRead(1);
       {
@@ -352,11 +360,11 @@ public:
           ++streamRevision;
         }
         if (!stream.frames.empty() &&
-            (stream.frames.front()->role != view->role ||
+            (stream.frames.front()->role != view->role || stream.frames.front()->rate!=view->rate ||
              (view->start >= 0 && view->start <= stream.frames.front()->start)))
           stream.frames.clear();
         stream.frames.push_front(std::move(display));
-        if (stream.frames.size() > 8)
+        if (stream.frames.size() > (viewers.load()?20:1))
           stream.frames.pop_back();
 #endif
       }
