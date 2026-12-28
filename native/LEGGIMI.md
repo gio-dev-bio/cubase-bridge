@@ -1,10 +1,18 @@
 # Cubase Native 1.3.0 RC10 per macOS
 
-**Aggiornamento RC10 sospeso.** Il primo pacchetto 1.3.0.10 contiene Monitor 0.3.0 e può lasciare installato Monitor 0.4.0. Attendi il pacchetto verificato 1.3.10.
+[Scarica lo ZIP Universal](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52375890568/artifacts/18086525992) · [Build e test](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52375890568)
+
+Salva il progetto, chiudi Cubase ed estrai lo ZIP. Verifica lo SHA-256 di Cubase-Native-RC10-1.3.10-Universal.pkg prima di aprirlo.
+
+`cbe2f8a44212e5cca03ce0cf6ad1b7c3e492c2b8c668147f17e8f8e7de084002`
+
+Servono Python 3.9 o successivo in `/usr/bin/python3` e un profilo compatibile. Il pacchetto è privo di firma Developer ID e notarizzazione Apple. Il programma salva una copia della configurazione modificata in ~/.codex/backup-CN6-*. Il backup non ripristina i VST3. Riavvia il client MCP e verifica che bridge_status mostri 1.3.0-rc10.
+
+Il pacchetto RC10 corretto e i tre VST3 riportano 1.3.10. Il server mantiene 1.3.0-rc10. Se il vecchio installer 1.3.0.10 ha lasciato Monitor 0.4.0 sul disco, chiudi Cubase e installa il nuovo PKG direttamente. Non serve rimuovere gli insert. Il controllo finale verifica i binari e i file di versione dei VST3 tramite SHA-256. Se fallisce consulta il registro di installazione. Dopo il riavvio controlla che Cubase Monitor mostri RC10, Freeze e Clear. La ricevuta del pacchetto da sola non identifica il binario caricato.
 
 ## Monitor RC10
 
-[Immagini di collaudo con segnali sintetici](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52358046735/artifacts/18076553126)
+[Immagini di collaudo con segnali sintetici](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52375890568/artifacts/18085458881)
 
 1. Inserisci un Monitor sul kick e uno sul basso. Assegna i ruoli Kick e Bass. Nel Monitor del basso seleziona Kick in Reference. Usa un solo progetto.
 2. In Spectrum scegli 20–300 Hz. Hold mantiene i picchi. Freeze congela la lettura. Clear cancella la cronologia visiva. Reset mix agisce invece sul suono.

@@ -1,10 +1,22 @@
 # Cubase Native
 
-**RC10 upgrade on hold.** The original 1.3.0.10 package includes Monitor 0.3.0 and can leave Monitor 0.4.0 installed. Wait for the verified 1.3.10 installer.
+**1.3.0 RC10 · macOS Universal · Intel and Apple Silicon**
+
+[Download RC10 ZIP](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52375890568/artifacts/18086525992) · [Build and tests](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52375890568) · [Guida italiana](native/LEGGIMI.md)
+
+## Install RC10
+
+Save your project and quit Cubase. Sign in to GitHub, extract the ZIP and open Cubase-Native-RC10-1.3.10-Universal.pkg. Requires Python 3.9+ at `/usr/bin/python3`. The package has no Developer ID signature or Apple notarization. Verify the SHA-256 of the extracted PKG before installing.
+
+`cbe2f8a44212e5cca03ce0cf6ad1b7c3e492c2b8c668147f17e8f8e7de084002`
+
+Restart the MCP client, confirm `1.3.0-rc10` in `bridge_status` and check the CN6 MIDI ports. Use one project copy at a time. The installer backs up the client configuration. Restoring it does not revert VST3 binaries.
+
+The corrected installer and the three VST3 bundles use 1.3.10. The server still reports 1.3.0-rc10. If package 1.3.0.10 left Monitor 0.4.0 on disk, quit Cubase and install the new package over it. The installer verifies SHA-256 hashes of installed binaries and version files. Check the installation log on failure. Reopen Cubase and look for RC10, Freeze and Clear in Monitor. A package receipt alone cannot confirm the loaded binary.
 
 ## Monitor views
 
-[Render checks with synthetic inputs](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52358046735/artifacts/18076553126)
+[Render checks with synthetic inputs](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52375890568/artifacts/18085458881)
 
 Assign Kick and Bass on separate Monitor inserts. Select Kick in the reference menu of the Bass editor. Run one project. Use Freeze to inspect a frame and Clear to discard visual history. Reset mix is a separate audio control. The editor scales from 850 × 550 to 2160 × 1360. The timer targets 60 Hz with interpolation, while the worker advances by 8,192 samples per frame.
 
@@ -22,6 +34,7 @@ Monitor, Balance and imported WAV/AIFF files use the same ten-band tonal analysi
 Place Balance on Stereo Out and one Monitor on each independent group. Assign Kick and at least one other role. Avoid counting a Kick twice through a parent Drums group. Check `transport_status` before editing. Start a repeating passage with all groups active. Use `auto_mix` with `action=preview` and inspect each change. Only after approval, call `apply_preview` with the returned ID within 120 seconds in the same process during playback. Direct apply is disabled. Read `mix_state` and the returned status. If the check fails, verify rollback. Use `auto_mix` with `action=undo` before closing the session or Reset mix on an active Monitor.
 
 Monitor starts dry. Approved settings process the signal inside the insert, leaving MixConsole faders untouched. Saving the project can retain those settings. A limiter already near 0 dBFS can trigger automatic rollback. Tests use synthetic audio and simulated MCP exchanges. Check playback and CPU in Cubase before using the build on a production session.
+
 
 
 ## Automatic Rack labels
