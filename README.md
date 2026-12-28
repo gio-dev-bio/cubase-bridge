@@ -2,13 +2,13 @@
 
 **1.3.0 RC9 · macOS Universal · Intel and Apple Silicon**
 
-[Download RC9 ZIP](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52341977235/artifacts/18069513490) · [Build and tests](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52341977235) · [Guida italiana](native/LEGGIMI.md)
+[Download RC9 ZIP](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52343559704/artifacts/18071328471) · [Build and tests](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52343559704) · [Guida italiana](native/LEGGIMI.md)
 
 ## Install RC9
 
 Save your project and quit Cubase. Sign in to GitHub, extract the ZIP and open Cubase-Native-RC9-Universal.pkg. Requires Python 3.9+ at `/usr/bin/python3`. The package has no Developer ID signature or Apple notarization. Verify the SHA-256 of the extracted PKG before installing.
 
-`ff6ebe4c39ff76ce555edb877cb5b81a3beae36290351c436b091985406f0050`
+`3b8de46c7355690ee65adb9ed79c66cac62545c0739b52a82109f76375297a63`
 
 Restart the MCP client, confirm `1.3.0-rc9` in `bridge_status` and check the CN6 MIDI ports. Use one project copy at a time. The installer backs up the client configuration. Restoring it does not revert VST3 binaries.
 

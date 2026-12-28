@@ -1,10 +1,10 @@
 # Cubase Native 1.3.0 RC9 per macOS
 
-[Scarica lo ZIP Universal](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52341977235/artifacts/18069513490) · [Build e test](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52341977235)
+[Scarica lo ZIP Universal](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52343559704/artifacts/18071328471) · [Build e test](https://github.com/gio-dev-bio/cubase-bridge/actions/runs/52343559704)
 
 Salva il progetto, chiudi Cubase ed estrai lo ZIP. Verifica lo SHA-256 di Cubase-Native-RC9-Universal.pkg prima di aprirlo.
 
-`ff6ebe4c39ff76ce555edb877cb5b81a3beae36290351c436b091985406f0050`
+`3b8de46c7355690ee65adb9ed79c66cac62545c0739b52a82109f76375297a63`
 
 Servono Python 3.9 o successivo in `/usr/bin/python3` e un profilo compatibile. Il pacchetto è privo di firma Developer ID e notarizzazione Apple. Il programma salva una copia della configurazione modificata in ~/.codex/backup-CN6-*. Il backup non ripristina i VST3. Riavvia il client MCP e verifica che bridge_status mostri 1.3.0-rc9.
 
